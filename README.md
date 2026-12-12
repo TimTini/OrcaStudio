@@ -1,0 +1,25 @@
+# OrcaStudio p6 · LAN 1
+
+Bản Windows x64 cộng đồng dựa trên [OrcaStudio v02.08.01.55-p6](https://github.com/jarczakpawel/OrcaStudio/tree/bef044f40bb957bd0967378705fc24ae20655c45). Mục tiêu là giữ trải nghiệm quản lý máy in, gửi in, xem camera và hỗ trợ BMCU của p6, đồng thời đưa các sửa lỗi tương thích từ [Bambu Studio 02.09.02.65](https://github.com/bambulab/BambuStudio/tree/v02.09.02.65) vào.
+
+**[Tải bản Windows x64](https://github.com/TimTini/OrcaStudio/releases/tag/v02.08.01.55-p6-lan.1)** · [Giấy phép AGPL-3.0](LICENSE.txt) · [Thay đổi theo file](CHANGES-p6.txt)
+
+### Sử dụng
+
+Bật WSL 2 và ảo hóa, giải nén toàn bộ ZIP vào thư mục có quyền ghi, rồi chạy OrcaStudio.exe. Cửa sổ có thể hiện tên OrcaSlicer. Lần đầu ứng dụng có thể cần thời gian để thiết lập môi trường Linux. Bản này chưa ký số. Không kèm tài khoản, thông tin máy in hay plugin mạng độc quyền. Tự thiết lập máy in và thành phần mạng theo hướng dẫn của p6. Sao lưu cấu hình trước khi nâng cấp.
+
+Đã kiểm tra thực tế gửi in qua LAN và xem camera tại nhà trên bản thử. Khi ở ngoài mạng nhà có thể dùng Bambu Handy để gửi qua Cloud. Mã Cloud và BMCU của p6 được giữ lại. Chưa xác minh gửi Cloud từ desktop hay hoạt động BMCU trên từng firmware. Đây là bản cập nhật chọn lọc, vẫn mang số phiên bản p6 trong ứng dụng.
+
+### Thay đổi ngày 12 tháng 12 năm 2026
+
+- Sửa treo khi mở camera LAN. Khi đang tải video cục bộ, ứng dụng từng yêu cầu địa chỉ camera Cloud đồng bộ và có thể chờ tới 120 giây. Giới hạn yêu cầu thử lại TUTK cho kết nối từ xa có hỗ trợ. Giữ đường phát Cloud hiện có.
+- Sửa lỗi xuất 3MF từ dòng lệnh khi dựng ảnh xem trước mà chưa có đối tượng ứng dụng wxWidgets.
+- Chuyển 19 thay đổi theo file từ Bambu Studio, gồm ngưỡng đầu phun cho infill đồng tâm, tránh chia cho 0 ở Lightning, xử lý hình học AABB và Arachne, chỉ mục UV âm khi đọc OBJ, kiểm tra dữ liệu 3MF, pháp tuyến khi đo, ID đối tượng và các kiểm tra biên trên giao diện.
+- Cập nhật có chọn lọc 216 preset BBL, thêm 11 preset PLA Palette gồm cấu hình cơ sở và các biến thể A1, A1 mini, A2L. Cập nhật danh mục BBL. Giữ các tùy chỉnh riêng của p6.
+- Kiểm tra ngoại tuyến 64 tổ hợp thử lại camera. Cắt khối 20 mm và kiểm tra G-code trong 3MF với A1 PLA Basic, A1 PLA Palette và A1 mini PLA Palette.
+
+### Nguồn và đóng gói
+
+Bản chụp mã nguồn độc lập giữ giấy phép, tác giả và tài liệu gốc. Xem [hướng dẫn gốc](README-upstream.md) để biết thêm về p6. Các nhận định về Cloud trong tài liệu gốc thuộc về upstream. Quy trình phát hành tự động gốc đã được tắt để tránh tạo bản trùng.
+
+Dùng Visual Studio 2022 x64, CMake Release, wxWidgets 3.3.2, Eigen 5.0.1, CGAL 5.6.3, Draco /MD và Python 3.12.13. Xem [quy trình build Windows](.github/workflows/build_windows_bridge.yml) và [hướng dẫn build](AGENTS.md). Biên dịch OrcaSlicer, OrcaSlicer_app_gui và slicer_linux_runtime, chạy target install. Gói ZIP dùng runtime WSL 2 của bản portable p6 gốc, các DLL Windows từ bản build và các preset đã sửa. Đường dẫn máy biên dịch trong chuỗi chẩn đoán đã được chuẩn hóa khi đóng gói. Dùng verify_runtime.ps1 với -PackageOnly để kiểm tra gói.

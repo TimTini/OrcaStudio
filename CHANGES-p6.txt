@@ -1,0 +1,250 @@
+ resources/profiles/BBL.json                                                     | 44 ++++++++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu ABS @BBL H2D 0.6 nozzle.json              |  3 +++
+ resources/profiles/BBL/filament/Bambu ABS @BBL H2D.json                         |  3 +++
+ resources/profiles/BBL/filament/Bambu ABS @BBL H2S 0.6 nozzle.json              |  3 +++
+ resources/profiles/BBL/filament/Bambu ABS @BBL H2S.json                         |  3 +++
+ resources/profiles/BBL/filament/Bambu ABS @base.json                            |  3 +++
+ resources/profiles/BBL/filament/Bambu ABS-GF @base.json                         |  3 +++
+ resources/profiles/BBL/filament/Bambu ASA @BBL H2D 0.4 nozzle.json              |  3 +++
+ resources/profiles/BBL/filament/Bambu ASA @BBL H2D 0.6 nozzle.json              |  3 +++
+ resources/profiles/BBL/filament/Bambu ASA @BBL H2S 0.6 nozzle.json              |  3 +++
+ resources/profiles/BBL/filament/Bambu ASA @BBL H2S.json                         |  3 +++
+ resources/profiles/BBL/filament/Bambu ASA @base.json                            |  3 +++
+ resources/profiles/BBL/filament/Bambu ASA-Aero @base.json                       |  3 +++
+ resources/profiles/BBL/filament/Bambu ASA-CF @BBL P1P 0.6 nozzle.json           |  7 +++++--
+ resources/profiles/BBL/filament/Bambu ASA-CF @BBL P1P.json                      |  5 ++++-
+ resources/profiles/BBL/filament/Bambu ASA-CF @BBL P2S 0.4 nozzle.json           |  3 +++
+ resources/profiles/BBL/filament/Bambu ASA-CF @BBL P2S 0.6 nozzle.json           |  3 +++
+ resources/profiles/BBL/filament/Bambu ASA-CF @BBL X1C 0.6 nozzle.json           |  5 ++++-
+ resources/profiles/BBL/filament/Bambu ASA-CF @BBL X1C.json                      |  5 ++++-
+ resources/profiles/BBL/filament/Bambu ASA-CF @base.json                         |  8 ++++----
+ resources/profiles/BBL/filament/Bambu PA6-CF @BBL H2D.json                      |  3 +++
+ resources/profiles/BBL/filament/Bambu PA6-CF @BBL H2S.json                      |  3 +++
+ resources/profiles/BBL/filament/Bambu PA6-CF @base.json                         |  2 +-
+ resources/profiles/BBL/filament/Bambu PA6-GF @base.json                         |  2 +-
+ resources/profiles/BBL/filament/Bambu PAHT-CF @BBL H2D.json                     |  3 +++
+ resources/profiles/BBL/filament/Bambu PAHT-CF @BBL H2S.json                     |  3 +++
+ resources/profiles/BBL/filament/Bambu PAHT-CF @base.json                        |  8 ++++----
+ resources/profiles/BBL/filament/Bambu PC @BBL H2D 0.4 nozzle.json               |  3 +++
+ resources/profiles/BBL/filament/Bambu PC @BBL H2D 0.6 nozzle.json               |  3 +++
+ resources/profiles/BBL/filament/Bambu PC @BBL H2S 0.6 nozzle.json               |  3 +++
+ resources/profiles/BBL/filament/Bambu PC @BBL H2S.json                          |  3 +++
+ resources/profiles/BBL/filament/Bambu PC @base.json                             |  3 +++
+ resources/profiles/BBL/filament/Bambu PC FR @base.json                          |  3 +++
+ resources/profiles/BBL/filament/Bambu PET-CF @BBL A1.json                       | 23 ++++++++++++++++++++++-
+ resources/profiles/BBL/filament/Bambu PET-CF @BBL H2C 0.4 nozzle.json           | 15 +++++++++++++++
+ resources/profiles/BBL/filament/Bambu PET-CF @BBL H2C.json                      | 15 +++++++++++++++
+ resources/profiles/BBL/filament/Bambu PET-CF @BBL H2D.json                      | 15 +++++++++++++++
+ resources/profiles/BBL/filament/Bambu PET-CF @BBL H2DP.json                     | 19 +++++++++++++++++--
+ resources/profiles/BBL/filament/Bambu PET-CF @BBL H2S.json                      | 15 +++++++++++++++
+ resources/profiles/BBL/filament/Bambu PET-CF @BBL P2S.json                      | 15 +++++++++++++++
+ resources/profiles/BBL/filament/Bambu PET-CF @BBL X1C.json                      | 19 +++++++++++++++++--
+ resources/profiles/BBL/filament/Bambu PET-CF @BBL X1E.json                      | 19 +++++++++++++++++--
+ resources/profiles/BBL/filament/Bambu PET-CF @BBL X2D 0.4 nozzle.json           | 12 +++++++++---
+ resources/profiles/BBL/filament/Bambu PET-CF @BBL X2D.json                      | 13 +++++++++++--
+ resources/profiles/BBL/filament/Bambu PET-CF @base.json                         | 44 ++++++++++++++++++++++----------------------
+ resources/profiles/BBL/filament/Bambu PETG Basic @BBL H2S.json                  |  3 +++
+ resources/profiles/BBL/filament/Bambu PETG Basic @base.json                     |  2 +-
+ resources/profiles/BBL/filament/Bambu PETG HF @base.json                        |  3 +++
+ resources/profiles/BBL/filament/Bambu PETG Translucent @BBL H2S.json            |  3 +++
+ resources/profiles/BBL/filament/Bambu PETG Translucent @base.json               |  3 +++
+ resources/profiles/BBL/filament/Bambu PETG-CF @BBL H2D 0.4 nozzle.json          |  3 +++
+ resources/profiles/BBL/filament/Bambu PETG-CF @BBL H2D 0.6 nozzle.json          |  3 +++
+ resources/profiles/BBL/filament/Bambu PETG-CF @BBL H2S.json                     |  3 +++
+ resources/profiles/BBL/filament/Bambu PLA Lite @BBL H2S.json                    |  3 +++
+ resources/profiles/BBL/filament/Bambu PLA Lite @base.json                       |  2 +-
+ resources/profiles/BBL/filament/Bambu PLA Matte @BBL H2S 0.6 nozzle.json        |  3 +++
+ resources/profiles/BBL/filament/Bambu PLA Matte @BBL H2S.json                   |  3 +++
+ resources/profiles/BBL/filament/Bambu PLA Palette @BBL A1 0.2 nozzle.json       | 47 +++++++++++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu PLA Palette @BBL A1 0.4 nozzle.json       | 38 ++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu PLA Palette @BBL A1.json                  | 45 +++++++++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu PLA Palette @BBL A1M 0.2 nozzle.json      | 47 +++++++++++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu PLA Palette @BBL A1M 0.4 nozzle.json      | 38 ++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu PLA Palette @BBL A1M.json                 | 45 +++++++++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu PLA Palette @BBL A2L 0.2 nozzle.json      | 65 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu PLA Palette @BBL A2L 0.4 nozzle.json      | 50 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu PLA Palette @BBL A2L 0.6 nozzle.json      | 62 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu PLA Palette @BBL A2L 0.8 nozzle.json      | 62 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu PLA Palette @base.json                    | 38 ++++++++++++++++++++++++++++++++++++++
+ resources/profiles/BBL/filament/Bambu PLA Pure @base.json                       |  2 +-
+ resources/profiles/BBL/filament/Bambu PLA Translucent @BBL H2D.json             |  3 +++
+ resources/profiles/BBL/filament/Bambu PLA Translucent @BBL H2S.json             |  3 +++
+ resources/profiles/BBL/filament/Bambu PLA-CF @BBL H2D 0.4 nozzle.json           |  3 +++
+ resources/profiles/BBL/filament/Bambu PLA-CF @BBL H2D 0.6 nozzle.json           |  3 +++
+ resources/profiles/BBL/filament/Bambu PLA-CF @BBL H2S.json                      |  3 +++
+ resources/profiles/BBL/filament/Bambu PPA-CF @base.json                         |  3 +++
+ resources/profiles/BBL/filament/Bambu PPS-CF @base.json                         |  2 +-
+ resources/profiles/BBL/filament/Bambu PVA @base.json                            |  3 +++
+ resources/profiles/BBL/filament/Bambu Support For PA PET @base.json             | 39 +++++++++++++++++++++------------------
+ resources/profiles/BBL/filament/Bambu Support For PLA @BBL H2D.json             |  4 ++--
+ resources/profiles/BBL/filament/Bambu Support For PLA-PETG @BBL H2D.json        |  6 ++++++
+ resources/profiles/BBL/filament/Bambu Support For PLA-PETG @base.json           | 33 ++++++++++++++++++---------------
+ resources/profiles/BBL/filament/Bambu Support for ABS @base.json                | 14 +++++++-------
+ resources/profiles/BBL/filament/Bambu TPU 85A @base.json                        |  3 +++
+ resources/profiles/BBL/filament/Bambu TPU 90A @base.json                        |  3 +++
+ resources/profiles/BBL/filament/Bambu TPU 95A HF @base.json                     |  3 +++
+ resources/profiles/BBL/filament/Bambu TPU for AMS @base.json                    |  3 +++
+ resources/profiles/BBL/filament/Generic PA-CF @base.json                        |  2 +-
+ resources/profiles/BBL/filament/Generic PPA-CF @base.json                       |  3 +++
+ resources/profiles/BBL/filament/Generic PPA-GF @base.json                       |  3 +++
+ resources/profiles/BBL/filament/Generic TPU.json                                |  3 +++
+ resources/profiles/BBL/filament/P1P/Bambu PET-CF @BBL P1P.json                  | 19 +++++++++++++++++--
+ resources/profiles/BBL/filament/fdm_filament_bvoh.json                          | 62 +++++++++++++++++++++++++++++++-------------------------------
+ resources/profiles/BBL/filament/fdm_filament_eva.json                           | 65 +++++++++++++++++++++++++++++++++++++----------------------------
+ resources/profiles/BBL/filament/fdm_filament_hips.json                          | 45 ++++++++++++++++++++++++---------------------
+ resources/profiles/BBL/filament/fdm_filament_pa.json                            | 50 +++++++++++++++++++++++++-------------------------
+ resources/profiles/BBL/filament/fdm_filament_pctg.json                          | 64 ++++++++++++++++++++++++++++++++--------------------------------
+ resources/profiles/BBL/filament/fdm_filament_pe.json                            | 56 ++++++++++++++++++++++++++++----------------------------
+ resources/profiles/BBL/filament/fdm_filament_pet.json                           | 58 +++++++++++++++++++++++++++++-----------------------------
+ resources/profiles/BBL/filament/fdm_filament_pha.json                           | 56 ++++++++++++++++++++++++++++----------------------------
+ resources/profiles/BBL/filament/fdm_filament_pla.json                           | 60 ++++++++++++++++++++++++++++++------------------------------
+ resources/profiles/BBL/filament/fdm_filament_pp.json                            | 62 +++++++++++++++++++++++++++++++-------------------------------
+ resources/profiles/BBL/filament/fdm_filament_pps.json                           | 52 ++++++++++++++++++++++++++--------------------------
+ resources/profiles/BBL/filament/fdm_filament_pva.json                           | 46 +++++++++++++++++++++++-----------------------
+ resources/profiles/BBL/process/0.06mm Fine @BBL A1 0.2 nozzle.json              |  3 ++-
+ resources/profiles/BBL/process/0.06mm Fine @BBL A1M 0.2 nozzle.json             |  3 ++-
+ resources/profiles/BBL/process/0.06mm Fine @BBL P1P 0.2 nozzle.json             |  3 ++-
+ resources/profiles/BBL/process/0.06mm High Quality @BBL A1 0.2 nozzle.json      |  3 ++-
+ resources/profiles/BBL/process/0.06mm High Quality @BBL A1M 0.2 nozzle.json     |  3 ++-
+ resources/profiles/BBL/process/0.06mm High Quality @BBL P1P 0.2 nozzle.json     |  3 ++-
+ resources/profiles/BBL/process/0.06mm High Quality @BBL X1C 0.2 nozzle.json     |  3 ++-
+ resources/profiles/BBL/process/0.06mm Standard @BBL X1C 0.2 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.08mm Extra Fine @BBL A1.json                   |  3 ++-
+ resources/profiles/BBL/process/0.08mm Extra Fine @BBL A1M.json                  |  3 ++-
+ resources/profiles/BBL/process/0.08mm Extra Fine @BBL P1P.json                  |  3 ++-
+ resources/profiles/BBL/process/0.08mm Extra Fine @BBL X1C.json                  |  3 ++-
+ resources/profiles/BBL/process/0.08mm High Quality @BBL A1 0.2 nozzle.json      |  3 ++-
+ resources/profiles/BBL/process/0.08mm High Quality @BBL A1.json                 |  3 ++-
+ resources/profiles/BBL/process/0.08mm High Quality @BBL A1M 0.2 nozzle.json     |  3 ++-
+ resources/profiles/BBL/process/0.08mm High Quality @BBL A1M.json                |  3 ++-
+ resources/profiles/BBL/process/0.08mm High Quality @BBL P1P 0.2 nozzle.json     |  3 ++-
+ resources/profiles/BBL/process/0.08mm High Quality @BBL P1P.json                |  3 ++-
+ resources/profiles/BBL/process/0.08mm High Quality @BBL P2S 0.2 nozzle.json     |  4 ++--
+ resources/profiles/BBL/process/0.08mm High Quality @BBL X1C 0.2 nozzle.json     |  3 ++-
+ resources/profiles/BBL/process/0.08mm High Quality @BBL X1C.json                |  3 ++-
+ resources/profiles/BBL/process/0.08mm Optimal @BBL A1 0.2 nozzle.json           |  3 ++-
+ resources/profiles/BBL/process/0.08mm Optimal @BBL A1M 0.2 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.08mm Optimal @BBL P1P 0.2 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.08mm Standard @BBL X1C 0.2 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.10mm High Quality @BBL A1 0.2 nozzle.json      |  3 ++-
+ resources/profiles/BBL/process/0.10mm High Quality @BBL A1M 0.2 nozzle.json     |  3 ++-
+ resources/profiles/BBL/process/0.10mm High Quality @BBL P1P 0.2 nozzle.json     |  3 ++-
+ resources/profiles/BBL/process/0.10mm High Quality @BBL X1C 0.2 nozzle.json     |  3 ++-
+ resources/profiles/BBL/process/0.10mm Standard @BBL A1 0.2 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.10mm Standard @BBL A1M 0.2 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.10mm Standard @BBL P1P 0.2 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.10mm Standard @BBL P2S 0.2 nozzle.json         |  4 ++--
+ resources/profiles/BBL/process/0.10mm Standard @BBL X1C 0.2 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.12mm Balanced Quality @BBL P2S 0.2 nozzle.json |  4 ++--
+ resources/profiles/BBL/process/0.12mm Draft @BBL A1 0.2 nozzle.json             |  3 ++-
+ resources/profiles/BBL/process/0.12mm Draft @BBL A1M 0.2 nozzle.json            |  3 ++-
+ resources/profiles/BBL/process/0.12mm Draft @BBL P1P 0.2 nozzle.json            |  3 ++-
+ resources/profiles/BBL/process/0.12mm Fine @BBL A1.json                         |  3 ++-
+ resources/profiles/BBL/process/0.12mm Fine @BBL A1M.json                        |  3 ++-
+ resources/profiles/BBL/process/0.12mm Fine @BBL P1P.json                        |  3 ++-
+ resources/profiles/BBL/process/0.12mm Fine @BBL X1C.json                        |  3 ++-
+ resources/profiles/BBL/process/0.12mm High Quality @BBL A1.json                 |  3 ++-
+ resources/profiles/BBL/process/0.12mm High Quality @BBL A1M.json                |  3 ++-
+ resources/profiles/BBL/process/0.12mm High Quality @BBL P1P.json                |  3 ++-
+ resources/profiles/BBL/process/0.12mm High Quality @BBL X1C.json                |  3 ++-
+ resources/profiles/BBL/process/0.12mm Standard @BBL X1C 0.2 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.14mm Extra Draft @BBL A1 0.2 nozzle.json       |  3 ++-
+ resources/profiles/BBL/process/0.14mm Extra Draft @BBL A1M 0.2 nozzle.json      |  3 ++-
+ resources/profiles/BBL/process/0.14mm Extra Draft @BBL P1P 0.2 nozzle.json      |  3 ++-
+ resources/profiles/BBL/process/0.14mm Standard @BBL X1C 0.2 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.16mm High Quality @BBL A1.json                 |  3 ++-
+ resources/profiles/BBL/process/0.16mm High Quality @BBL A1M.json                |  3 ++-
+ resources/profiles/BBL/process/0.16mm High Quality @BBL P1P.json                |  3 ++-
+ resources/profiles/BBL/process/0.16mm High Quality @BBL X1C.json                |  3 ++-
+ resources/profiles/BBL/process/0.16mm Optimal @BBL A1.json                      |  3 ++-
+ resources/profiles/BBL/process/0.16mm Optimal @BBL A1M.json                     |  3 ++-
+ resources/profiles/BBL/process/0.16mm Optimal @BBL P1P.json                     |  3 ++-
+ resources/profiles/BBL/process/0.16mm Optimal @BBL X1C.json                     |  3 ++-
+ resources/profiles/BBL/process/0.18mm Fine @BBL A1 0.6 nozzle.json              |  3 ++-
+ resources/profiles/BBL/process/0.18mm Fine @BBL A1M 0.6 nozzle.json             |  3 ++-
+ resources/profiles/BBL/process/0.18mm Fine @BBL P1P 0.6 nozzle.json             |  3 ++-
+ resources/profiles/BBL/process/0.18mm Standard @BBL X1C 0.6 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.20mm Standard @BBL A1.json                     |  3 ++-
+ resources/profiles/BBL/process/0.20mm Standard @BBL A1M.json                    |  3 ++-
+ resources/profiles/BBL/process/0.20mm Standard @BBL P1P.json                    |  3 ++-
+ resources/profiles/BBL/process/0.20mm Standard @BBL X1C.json                    |  3 ++-
+ resources/profiles/BBL/process/0.20mm Strength @BBL A1.json                     |  3 ++-
+ resources/profiles/BBL/process/0.20mm Strength @BBL A1M.json                    |  3 ++-
+ resources/profiles/BBL/process/0.20mm Strength @BBL P1P.json                    |  3 ++-
+ resources/profiles/BBL/process/0.20mm Strength @BBL X1C.json                    |  3 ++-
+ resources/profiles/BBL/process/0.24mm Balanced Quality @BBL P2S 0.8 nozzle.json |  4 ++--
+ resources/profiles/BBL/process/0.24mm Draft @BBL A1.json                        |  3 ++-
+ resources/profiles/BBL/process/0.24mm Draft @BBL A1M.json                       |  3 ++-
+ resources/profiles/BBL/process/0.24mm Draft @BBL P1P.json                       |  3 ++-
+ resources/profiles/BBL/process/0.24mm Draft @BBL X1C.json                       |  3 ++-
+ resources/profiles/BBL/process/0.24mm Fine @BBL A1 0.8 nozzle.json              |  3 ++-
+ resources/profiles/BBL/process/0.24mm Fine @BBL A1M 0.8 nozzle.json             |  3 ++-
+ resources/profiles/BBL/process/0.24mm Fine @BBL P1P 0.8 nozzle.json             |  3 ++-
+ resources/profiles/BBL/process/0.24mm Optimal @BBL A1 0.6 nozzle.json           |  3 ++-
+ resources/profiles/BBL/process/0.24mm Optimal @BBL A1M 0.6 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.24mm Optimal @BBL P1P 0.6 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.24mm Standard @BBL X1C 0.6 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.24mm Standard @BBL X1C 0.8 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.28mm Extra Draft @BBL A1.json                  |  3 ++-
+ resources/profiles/BBL/process/0.28mm Extra Draft @BBL A1M.json                 |  3 ++-
+ resources/profiles/BBL/process/0.28mm Extra Draft @BBL P1P.json                 |  3 ++-
+ resources/profiles/BBL/process/0.28mm Extra Draft @BBL X1C.json                 |  3 ++-
+ resources/profiles/BBL/process/0.30mm Standard @BBL A1 0.6 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.30mm Standard @BBL A1M 0.6 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.30mm Standard @BBL P1P 0.6 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.30mm Standard @BBL X1 0.6 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.30mm Standard @BBL X1C 0.6 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.30mm Strength @BBL A1 0.6 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.30mm Strength @BBL A1M 0.6 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.30mm Strength @BBL P1P 0.6 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.30mm Strength @BBL X1C 0.6 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.32mm Balanced Quality @BBL P2S 0.8 nozzle.json |  4 ++--
+ resources/profiles/BBL/process/0.32mm Optimal @BBL A1 0.8 nozzle.json           |  3 ++-
+ resources/profiles/BBL/process/0.32mm Optimal @BBL A1M 0.8 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.32mm Optimal @BBL P1P 0.8 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.32mm Standard @BBL X1C 0.8 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.36mm Draft @BBL A1 0.6 nozzle.json             |  3 ++-
+ resources/profiles/BBL/process/0.36mm Draft @BBL A1M 0.6 nozzle.json            |  3 ++-
+ resources/profiles/BBL/process/0.36mm Draft @BBL P1P 0.6 nozzle.json            |  3 ++-
+ resources/profiles/BBL/process/0.36mm Standard @BBL X1C 0.6 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.40mm Standard @BBL A1 0.8 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.40mm Standard @BBL A1M 0.8 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.40mm Standard @BBL P1P 0.8 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.40mm Standard @BBL P2S 0.8 nozzle.json         |  4 ++--
+ resources/profiles/BBL/process/0.40mm Standard @BBL X1 0.8 nozzle.json          |  3 ++-
+ resources/profiles/BBL/process/0.40mm Standard @BBL X1C 0.8 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.42mm Extra Draft @BBL A1 0.6 nozzle.json       |  3 ++-
+ resources/profiles/BBL/process/0.42mm Extra Draft @BBL A1M 0.6 nozzle.json      |  3 ++-
+ resources/profiles/BBL/process/0.42mm Extra Draft @BBL P1P 0.6 nozzle.json      |  3 ++-
+ resources/profiles/BBL/process/0.42mm Standard @BBL X1C 0.6 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.48mm Draft @BBL A1 0.8 nozzle.json             |  3 ++-
+ resources/profiles/BBL/process/0.48mm Draft @BBL A1M 0.8 nozzle.json            |  3 ++-
+ resources/profiles/BBL/process/0.48mm Draft @BBL P1P 0.8 nozzle.json            |  3 ++-
+ resources/profiles/BBL/process/0.48mm Standard @BBL X1C 0.8 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/0.56mm Extra Draft @BBL A1 0.8 nozzle.json       |  3 ++-
+ resources/profiles/BBL/process/0.56mm Extra Draft @BBL A1M 0.8 nozzle.json      |  3 ++-
+ resources/profiles/BBL/process/0.56mm Extra Draft @BBL P1P 0.8 nozzle.json      |  3 ++-
+ resources/profiles/BBL/process/0.56mm Standard @BBL X1C 0.8 nozzle.json         |  3 ++-
+ resources/profiles/BBL/process/fdm_process_common.json                          |  2 +-
+ src/libslic3r/AABBTreeIndirect.hpp                                              | 27 +++++++++++++++++++++++----
+ src/libslic3r/Arachne/utils/PolylineStitcher.hpp                                | 22 ++++++++++++++++++++--
+ src/libslic3r/Fill/FillConcentric.cpp                                           | 13 ++++++++-----
+ src/libslic3r/Fill/FillConcentricInternal.cpp                                   | 13 ++++++++-----
+ src/libslic3r/Fill/Lightning/TreeNode.cpp                                       |  6 +++++-
+ src/libslic3r/Format/3mf.cpp                                                    | 16 +++++++++++-----
+ src/libslic3r/Format/objparser.cpp                                              |  7 +++++--
+ src/libslic3r/Format/objparser.hpp                                              |  1 +
+ src/libslic3r/Geometry.hpp                                                      | 19 +++++++++++++++++++
+ src/libslic3r/Geometry/ConvexHull.cpp                                           | 16 ++++++++++++++++
+ src/libslic3r/Geometry/ConvexHull.hpp                                           |  5 +++++
+ src/libslic3r/Int128.hpp                                                        |  3 +++
+ src/libslic3r/LocalesUtils.cpp                                                  |  4 +++-
+ src/libslic3r/Measure.cpp                                                       | 11 ++++-------
+ src/libslic3r/ObjectID.cpp                                                      |  4 ++--
+ src/libslic3r/ObjectID.hpp                                                      | 13 +++++++++----
+ src/slic3r/GUI/BitmapCache.cpp                                                  | 14 ++++++++++++++
+ src/slic3r/GUI/GLModel.cpp                                                      |  2 +-
+ src/slic3r/GUI/GUI_ObjectSettings.cpp                                           |  6 +++++-
+ src/slic3r/GUI/MediaPlayCtrl.cpp                                                |  3 ++-
+ src/slic3r/GUI/SurfaceDrag.cpp                                                  | 13 +++++++++++++
+ 249 files changed, 1788 insertions(+), 602 deletions(-)
