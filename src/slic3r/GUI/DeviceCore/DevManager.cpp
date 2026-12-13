@@ -2,6 +2,8 @@
 
 #include <exception>
 
+#include "slic3r/Utils/LanIdleRetry.hpp"
+#include "slic3r/Utils/BBLPrinterAgent.hpp"
 #include "DevManager.h"
 #include "DevUtil.h"
 
@@ -10,6 +12,7 @@
 #include "slic3r/GUI/I18N.hpp"
 #include "slic3r/GUI/GUI_App.hpp"
 #include "slic3r/GUI/Plater.hpp"
+#include "slic3r/GUI/MainFrame.hpp"
 
 #include "libslic3r/Time.hpp"
 
@@ -465,10 +468,9 @@ namespace Slic3r
 
     MachineObject* DeviceManager::get_user_machine(std::string dev_id, const std::string& provider)
     {
-        if (!m_agent || !m_agent->is_user_login(provider))
-        {
+        // Local-only devices have no cloud entry. Avoid a synchronous WSL login RPC on each status update.
+        if (!m_agent || userMachineList.find(dev_id) == userMachineList.end() || !m_agent->is_user_login(provider))
             return nullptr;
-        }
 
         std::map<std::string, MachineObject*>::iterator it = userMachineList.find(dev_id);
         if (it == userMachineList.end()) return nullptr;
@@ -516,6 +518,7 @@ namespace Slic3r
 
     bool DeviceManager::set_selected_machine(std::string dev_id)
     {
+        if (selected_machine != dev_id) lan_idle_retry().stop();
         BOOST_LOG_TRIVIAL(info) << "set_selected_machine=" << dev_id
             << " cur_selected=" << selected_machine;
         auto my_machine_list = get_my_machine_list();
@@ -975,6 +978,48 @@ namespace Slic3r
             m_manager->set_selected_machine("");
             agent->set_user_selected_machine("");
             return;
+        }
+
+        if (obj->is_lan_mode_printer() && std::dynamic_pointer_cast<BBLPrinterAgent>(agent->get_printer_agent())) {
+            static int seen_session = 1;
+            const int session = BBLPrinterAgent::runtime_session();
+            if (session < 0) {
+                print_start_watch().lost_connection();
+                lan_idle_retry().stop();
+                return;
+            }
+            if (session > 0 && session != seen_session) {
+                seen_session = session;
+                lan_idle_retry().stop();
+                if (session > 1) {
+                    BOOST_LOG_TRIVIAL(info) << "LAN runtime restored, reconnect once, session=" << session;
+                    obj->reset();
+#if !BBL_RELEASE_TO_PUBLIC
+                    obj->connect(GUI::wxGetApp().app_config->get("enable_ssl_for_mqtt") == "true");
+#else
+                    obj->connect(obj->local_use_ssl);
+#endif
+                    return;
+                }
+            }
+        }
+        auto* frame = GUI::wxGetApp().mainframe;
+        if (frame && obj->is_connected() && obj->print_status == "RUNNING" &&
+            print_start_watch().take(obj->get_dev_id(), obj->subtask_name, obj->m_gcode_file)) {
+            BOOST_LOG_TRIVIAL(info) << "Print started: opening Device";
+            if (auto* plater = GUI::wxGetApp().plater()) {
+                auto* dialog = dynamic_cast<wxDialog*>(plater->get_select_machine_dialog());
+                if (dialog && dialog->IsModal()) dialog->EndModal(wxID_OK);
+            }
+            frame->request_select_tab(GUI::MainFrame::TabPosition::tpMonitor);
+            if (frame->m_monitor)
+                frame->m_monitor->get_tabpanel()->ChangeSelection(GUI::MonitorPanel::PrinterTab::PT_STATUS);
+            return;
+        }
+        if (lan_idle_retry().poll(obj->get_dev_id())) {
+            if (!obj->is_lan_mode_printer() || !obj->is_connected() || obj->is_connecting() ||
+                GUI::wxGetApp().is_bmcu_auto_retry_active(obj->get_dev_id()) || obj->command_request_push_all(true) != 0)
+                lan_idle_retry().stop();
         }
 
         // do some refresh

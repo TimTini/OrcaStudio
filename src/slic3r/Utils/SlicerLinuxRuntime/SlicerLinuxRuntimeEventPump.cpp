@@ -59,8 +59,25 @@ void EventPump::stop()
 void EventPump::run()
 {
     using namespace std::chrono_literals;
+    // Only the pump can restart a failed host. Never replay a pending request.
+    unsigned attempts = 0;
+    auto due = std::chrono::steady_clock::time_point{};
     while (!g_stop.load()) {
         auto& rpc = RpcClient::instance();
+        if (rpc.session() < 0) {
+            if (attempts < 2) {
+                const auto now = std::chrono::steady_clock::now();
+                if (due == std::chrono::steady_clock::time_point{})
+                    due = now + (attempts == 0 ? 5s : 30s);
+                if (now >= due) {
+                    ++attempts;
+                    due = {};
+                    rpc.recover_agent();
+                }
+            }
+            std::this_thread::sleep_for(250ms);
+            continue;
+        }
         if (!rpc.is_started()) {
             std::this_thread::sleep_for(250ms);
             continue;

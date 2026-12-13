@@ -1,14 +1,25 @@
-# OrcaStudio p6 · LAN 1
+# OrcaStudio p6 · LAN
 
 Bản Windows x64 cộng đồng dựa trên [OrcaStudio v02.08.01.55-p6](https://github.com/jarczakpawel/OrcaStudio/tree/bef044f40bb957bd0967378705fc24ae20655c45). Mục tiêu là giữ trải nghiệm quản lý máy in, gửi in, xem camera và hỗ trợ BMCU của p6, đồng thời đưa các sửa lỗi tương thích từ [Bambu Studio 02.09.02.65](https://github.com/bambulab/BambuStudio/tree/v02.09.02.65) vào.
 
-**[Tải bản Windows x64](https://github.com/TimTini/OrcaStudio/releases/tag/v02.08.01.55-p6-lan.1)** · [Giấy phép AGPL-3.0](LICENSE.txt) · [Thay đổi theo file](CHANGES-p6.txt)
+**[Tải bản Windows x64 · LAN 1](https://github.com/TimTini/OrcaStudio/releases/tag/v02.08.01.55-p6-lan.1)** · [Giấy phép AGPL-3.0](LICENSE.txt) · [Thay đổi theo file](CHANGES-p6.txt)
 
 ### Sử dụng
 
 Bật WSL 2 và ảo hóa, giải nén toàn bộ ZIP vào thư mục có quyền ghi, rồi chạy OrcaStudio.exe. Cửa sổ có thể hiện tên OrcaSlicer. Lần đầu ứng dụng có thể cần thời gian để thiết lập môi trường Linux. Bản này chưa ký số. Không kèm tài khoản, thông tin máy in hay plugin mạng độc quyền. Tự thiết lập máy in và thành phần mạng theo hướng dẫn của p6. Sao lưu cấu hình trước khi nâng cấp.
 
 Đã kiểm tra thực tế gửi in qua LAN và xem camera tại nhà trên bản thử. Khi ở ngoài mạng nhà có thể dùng Bambu Handy để gửi qua Cloud. Mã Cloud và BMCU của p6 được giữ lại. Chưa xác minh gửi Cloud từ desktop hay hoạt động BMCU trên từng firmware. Đây là bản cập nhật chọn lọc, vẫn mang số phiên bản p6 trong ứng dụng.
+
+### Mã nguồn ngày 13 tháng 12 năm 2026
+
+Các thay đổi dưới đây chưa có trong gói **LAN 1** ở trên.
+
+- Giảm thao tác lặp khi khởi động và kiểm tra môi trường WSL. Giữ kết nối LAN đang hoạt động sau khi gửi file.
+- Nếu tiến trình mạng WSL dừng bất ngờ, ứng dụng thử khôi phục tối đa hai lần, chờ lần lượt 5 và 30 giây. Khi khôi phục, ứng dụng không phát lại lệnh in của phiên cũ.
+- Với lệnh in thông thường qua LAN có dùng AMS, nếu máy đã nhận file rồi trở về trạng thái rảnh, ứng dụng có thể tự gửi lại **tối đa hai lần**. Mỗi vòng hỏi trạng thái tối đa ba lần và cần hai phản hồi đầy đủ xác nhận đúng tác vụ, hàng đợi trống và máy chưa chạy. Cơ chế xử lý mã lỗi BMCU riêng vẫn được giữ.
+- Hộp thoại gửi in hiển thị tiến trình thay cho đếm ngược. Ứng dụng chỉ tự chuyển sang Device khi máy báo RUNNING cho tác vụ khớp. Nếu chưa xác nhận được, hộp thoại vẫn mở. Khi hủy, ứng dụng chờ tác vụ gửi dừng trước khi đặt lại giao diện.
+
+**Lưu ý khi thử bản mới** — Đợi kết quả và kiểm tra máy trước khi gửi thủ công lần nữa. Phản hồi có thể đến chậm nên vẫn có nguy cơ in trùng. Đã build Windows x64, thử cắt lớp và kiểm tra logic bằng dữ liệu mô phỏng. Cần kiểm chứng thêm trên máy thật, nhất là khi hủy gửi hoặc mất kết nối.
 
 ### Thay đổi ngày 12 tháng 12 năm 2026
 

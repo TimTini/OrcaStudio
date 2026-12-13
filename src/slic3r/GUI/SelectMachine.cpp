@@ -1,3 +1,4 @@
+#include "slic3r/Utils/LanIdleRetry.hpp"
 #include "SelectMachine.hpp"
 #include "I18N.hpp"
 
@@ -2505,6 +2506,9 @@ void SelectMachineDialog::on_cancel(wxCloseEvent &event)
     if (m_timelapse_check_timer)
         m_timelapse_check_timer->Stop();
 
+    lan_idle_retry().stop();
+    print_start_watch().stop();
+    m_is_canceled = true;
     m_worker->cancel_all();
     this->EndModal(wxID_CANCEL);
 }
@@ -3609,6 +3613,9 @@ void SelectMachineDialog::navigate_to_timelapse_page()
 
 void SelectMachineDialog::on_send_print()
 {
+    if (m_is_in_sending_mode && !m_is_auto_retry_0500_409d_invoke) return;
+    lan_idle_retry().stop();
+    print_start_watch().stop();
     BOOST_LOG_TRIVIAL(info) << "print_job: on_ok to send";
     m_is_canceled = false;
     Enable_Send_Button(false);
@@ -3679,7 +3686,7 @@ void SelectMachineDialog::on_send_print()
             if (token.expired()) {
                 return;
             }
-            if (m_auto_retry_0500_409d_pending || m_auto_retry_0500_409d_exhausted) {
+            if (m_is_canceled || m_auto_retry_0500_409d_pending || m_auto_retry_0500_409d_exhausted) {
                 return;
             }
             if (m_auto_retry_0500_409d_attempts >= BMCU_AUTO_RETRY_MAX_ATTEMPTS) {
@@ -3701,8 +3708,14 @@ void SelectMachineDialog::on_send_print()
 
     m_status_bar->reset();
     m_status_bar->set_prog_block();
+    m_status_bar->change_button_label(_L("Cancel"));
     m_status_bar->set_cancel_callback_fina([this]() {
+        if (m_is_canceled) return;
         BOOST_LOG_TRIVIAL(info) << "print_job: enter canceled";
+        lan_idle_retry().stop();
+        print_start_watch().stop();
+        stop_auto_retry_0500_409d(true);
+        m_status_bar->disable_cancel_button();
         m_worker->cancel_all();
         m_is_canceled = true;
         wxCommandEvent* event = new wxCommandEvent(EVT_PRINT_JOB_CANCEL);
@@ -4015,10 +4028,8 @@ void SelectMachineDialog::on_print_job_cancel(wxCommandEvent &evt)
     if (auto* dev = Slic3r::GUI::wxGetApp().getDeviceManager()) {
         dev->set_auto_retry_print_ui_callback(nullptr);
     }
-    EnableEditing(true);
-    show_status(PrintDialogStatus::PrintStatusInit);
-    // enter prepare mode
-    prepare_mode();
+    // The timer returns to preparation once the worker has drained its UI messages.
+    if (m_is_canceled && IsShown()) m_status_bar->set_status_text(_L("Stopping..."));
 }
 
 bool  SelectMachineDialog::is_timeout()
@@ -4268,6 +4279,42 @@ void SelectMachineDialog::on_timer(wxTimerEvent &event)
 {
     if (m_auto_retry_0500_409d_timer && event.GetId() == m_auto_retry_0500_409d_timer->GetId()) {
         event.Skip();
+        return;
+    }
+
+    if (m_is_in_sending_mode) {
+        if (!IsShown() || !m_worker->is_idle() || m_auto_retry_0500_409d_pending) return;
+        if (m_is_canceled) {
+            m_is_canceled = false;
+            EnableEditing(true);
+            show_status(PrintDialogStatus::PrintStatusInit); // calls prepare_mode(false) once
+            return;
+        }
+        const auto status = print_start_watch().status(m_printer_last_select);
+        if (status == PrintStartWatch::Status::sending) return; // keep transport errors visible
+        using Step = LanIdleRetry::Step;
+        const auto progress = lan_idle_retry().progress(m_printer_last_select);
+        wxString text;
+        if (status == PrintStartWatch::Status::unconfirmed)
+            text = _L("Start not confirmed. Check the printer before resending.");
+        else if (progress.step == Step::resending)
+            text = wxString::Format(_L("Resending print job (%u/2)..."), progress.attempt);
+        else if (progress.step == Step::queued_retry)
+            text = wxString::Format(_L("Preparing retry (%u/2)..."), progress.attempt);
+        else if (progress.step == Step::checking)
+            text = wxString::Format(_L("Checking printer before retry (%u/2)..."), progress.attempt);
+        else if (progress.step == Step::stopped)
+            text = _L("No more retries. Waiting for print confirmation...");
+        else if (progress.attempt)
+            text = wxString::Format(_L("Retry %u/2 sent. Waiting for print confirmation..."), progress.attempt);
+        else
+            text = _L("Waiting for the printer to start...");
+        if (m_status_bar->get_status_text() != text) {
+            m_status_bar->set_percent_text(wxEmptyString);
+            m_status_bar->change_button_label(_L("Back"));
+            m_status_bar->show_cancel_button();
+            m_status_bar->set_status_text(text);
+        }
         return;
     }
 
@@ -6436,6 +6483,10 @@ bool SelectMachineDialog::Show(bool show)
         };
     } else {
         m_refresh_timer->Stop();
+        if (m_is_in_sending_mode) {
+            print_start_watch().stop();
+            lan_idle_retry().stop();
+        }
         return DPIDialog::Show(false);
     }
     show_init();

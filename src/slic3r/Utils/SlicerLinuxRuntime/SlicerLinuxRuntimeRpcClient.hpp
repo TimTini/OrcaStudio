@@ -25,6 +25,8 @@ public:
 
     bool ensure_started();
     bool is_started() const;
+    int session() const { return m_session.load(); }
+    bool recover_agent();
     int invoke_int(const std::string& method, const nlohmann::json& payload = nlohmann::json::object());
     bool invoke_bool(const std::string& method, const nlohmann::json& payload = nlohmann::json::object());
     std::string invoke_string(const std::string& method, const nlohmann::json& payload = nlohmann::json::object());
@@ -76,6 +78,9 @@ private:
     std::atomic<bool> m_reader_stop{false};
     bool m_handshake_ok{false};
     bool m_reader_failed{false};
+    std::atomic<int> m_session{1};
+    bool m_shutdown{false};
+    void mark_failed_locked();
 };
 
 }

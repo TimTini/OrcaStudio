@@ -1,4 +1,5 @@
 #include "Plater.hpp"
+#include "slic3r/Utils/LanIdleRetry.hpp"
 #include "../Utils/NetworkAgent.hpp"
 #include "../Utils/NetworkAgentFactory.hpp"
 #include "libslic3r/Config.hpp"
@@ -17397,29 +17398,17 @@ void Plater::send_calibration_job_finished(wxCommandEvent & evt)
 
 void Plater::print_job_finished(wxCommandEvent &evt)
 {
-    //start print failed
-    if (p) {
-#ifdef __APPLE__
-        p->hide_select_machine_dlg();
-#else
-        if (Slic3r::GUI::wxGetApp().get_inf_dialog_contect().empty()) {
-            p->hide_select_machine_dlg();
-        } else {
-            p->enter_prepare_mode();
-        }
-#endif // __APPLE__
-    }
-
-
+    // Upload completion is not confirmation that the printer has started.
+    if (!p || !evt.GetExtraLong()) return;
     Slic3r::DeviceManager* dev = Slic3r::GUI::wxGetApp().getDeviceManager();
     if (!dev) return;
 
-    dev->set_selected_machine(evt.GetString().ToStdString());
-    p->main_frame->request_select_tab(MainFrame::TabPosition::tpMonitor);
-    //jump to monitor and select device status panel
-    MonitorPanel* curr_monitor = p->main_frame->m_monitor;
-    if(curr_monitor)
-       curr_monitor->get_tabpanel()->ChangeSelection(MonitorPanel::PrinterTab::PT_STATUS);
+    // Keep a live LAN subscription intact while the printer is accepting the file.
+    auto* selected = dev->get_selected_machine();
+    if (!selected || !selected->is_lan_mode_printer() || selected->get_dev_id() != evt.GetString().ToStdString() ||
+        !selected->is_connected())
+        dev->set_selected_machine(evt.GetString().ToStdString());
+    print_start_watch().delivered(evt.GetExtraLong());
 }
 
 void Plater::send_job_finished(wxCommandEvent& evt)

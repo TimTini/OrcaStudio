@@ -1,5 +1,6 @@
 #include "SlicerLinuxRuntimeRpcClient.hpp"
 #include "SlicerLinuxRuntimeLauncher.hpp"
+#include "SlicerLinuxRuntimeForwarderState.hpp"
 #include "SlicerLinuxRuntimeRpcProtocol.hpp"
 
 #include <boost/process/environment.hpp>
@@ -36,7 +37,9 @@ RpcClient::~RpcClient()
 
 void RpcClient::shutdown()
 {
-    stop();
+    std::lock_guard<std::mutex> lifecycle_lock(m_lifecycle_mutex);
+    m_shutdown = true;
+    stop_locked();
 }
 
 bool RpcClient::start_locked()
@@ -143,13 +146,17 @@ bool RpcClient::ensure_started()
     for (int attempt = 0; attempt < 2; ++attempt) {
         {
             std::lock_guard<std::mutex> lifecycle_lock(m_lifecycle_mutex);
+            if (m_shutdown || session() < 0) return false;
             bool recover = false;
             {
                 std::lock_guard<std::mutex> lock(m_state_mutex);
                 recover = m_reader_failed || (m_reader.joinable() && (!m_proc || !m_proc->child.running()));
             }
-            if (recover)
-                stop_locked();
+            if (recover) {
+                std::lock_guard<std::mutex> lock(m_state_mutex);
+                mark_failed_locked();
+                return false;
+            }
             {
                 std::lock_guard<std::mutex> lock(m_state_mutex);
                 if (!start_locked())
@@ -160,6 +167,65 @@ bool RpcClient::ensure_started()
             return true;
     }
     return false;
+}
+
+void RpcClient::mark_failed_locked()
+{
+    m_reader_failed = true;
+    if (session() > 0) m_session = -session();
+}
+
+bool RpcClient::recover_agent()
+{
+    // The p6 plugin uses one shared agent. A new host assigns its first agent ID 1.
+    auto agent = acquire_remote_agent(1);
+    if (!agent || session() >= 0) return false;
+    {
+        std::lock_guard<std::mutex> lifecycle_lock(m_lifecycle_mutex);
+        if (m_shutdown) return false;
+        stop_locked();
+        std::lock_guard<std::mutex> lock(m_state_mutex);
+        if (!start_locked()) return false;
+    }
+    try {
+        if (!ensure_handshake()) return false;
+        nlohmann::json config, cert, country, create;
+        bool started;
+        {
+            std::lock_guard<std::mutex> lock(agent->state_mutex);
+            if (agent->destroying) return false;
+            create = {{"log_dir", agent->log_dir}};
+            config = {{"config_dir", agent->config_dir}};
+            cert = {{"folder", agent->cert_dir}, {"filename", agent->cert_file}};
+            country = {{"country_code", agent->country_code}};
+            started = agent->started;
+        }
+        const auto reply = request_impl("net.create_agent", create, {}, true).payload;
+        if (!reply.value("ok", false) || reply.value("value", 0LL) != 1) return false;
+        auto setup = [this](const char* method, nlohmann::json args = {}) {
+            args["agent"] = 1;
+            const auto res = request_impl(method, args, {}, true).payload;
+            return res.value("ok", false) && res.value("value", -1) == 0;
+        };
+        if (!setup("net.set_config_dir", config) || !setup("net.set_cert_file", cert)) return false;
+        setup("net.init_log");
+        setup("net.set_country_code", country);
+        for (auto method : {"net.set_on_ssdp_msg_fn", "net.set_on_user_login_fn", "net.set_on_printer_connected_fn",
+                            "net.set_on_server_connected_fn", "net.set_on_http_error_fn", "net.set_get_country_code_fn",
+                            "net.set_on_subscribe_failure_fn", "net.set_on_message_fn", "net.set_on_user_message_fn",
+                            "net.set_server_callback"})
+            setup(method);
+        if (!setup("net.set_queue_on_main_fn") || !setup("net.set_on_local_connect_fn") ||
+            !setup("net.set_on_local_message_fn") || (started && !setup("net.start"))) return false;
+        std::lock_guard<std::mutex> lock(m_state_mutex);
+        if (!m_proc || m_reader_failed || !m_handshake_ok) return false;
+        m_session = 1 - session();
+        return true;
+    } catch (const std::exception& e) {
+        std::lock_guard<std::mutex> lock(m_state_mutex);
+        m_last_error = e.what();
+        return false;
+    }
 }
 
 bool RpcClient::is_started() const
@@ -228,7 +294,7 @@ void RpcClient::reader_loop()
                     break;
                 m_last_error = error.empty() ? "runtime host closed stdout" : error;
                 m_handshake_ok = false;
-                m_reader_failed = true;
+                mark_failed_locked();
                 try {
                     if (proc && proc->child.valid() && !proc->child.running())
                         m_last_error += ", child exit code=" + std::to_string(proc->child.exit_code());
@@ -326,7 +392,8 @@ void RpcClient::reader_loop()
 
 RpcBinaryReply RpcClient::request_impl(const std::string& method, const nlohmann::json& payload, const std::vector<unsigned char>& request_binary, bool skip_handshake)
 {
-    if (!skip_handshake && !ensure_started())
+    const int initial_session = session();
+    if (!skip_handshake && (initial_session < 0 || !ensure_started()))
         return {make_error_payload(last_error()), {}};
 
     std::shared_ptr<Pending> pending = std::make_shared<Pending>();
@@ -337,6 +404,8 @@ RpcBinaryReply RpcClient::request_impl(const std::string& method, const nlohmann
         std::lock_guard<std::mutex> lock(m_state_mutex);
         if (!m_proc || !m_proc->child.running() || m_reader_failed)
             return {make_error_payload(m_last_error.empty() ? "Linux runtime host is not running" : m_last_error), {}};
+        if (!skip_handshake && session() != initial_session)
+            return {make_error_payload("runtime session changed"), {}};
         proc = m_proc;
         id = m_next_id++;
         m_pending[id] = pending;
@@ -364,12 +433,12 @@ RpcBinaryReply RpcClient::request_impl(const std::string& method, const nlohmann
         m_pending.erase(id);
         m_last_error = e.what();
         m_handshake_ok = false;
-        m_reader_failed = true;
+        mark_failed_locked();
         return {make_error_payload(m_last_error), {}};
     }
 
     std::unique_lock<std::mutex> plock(pending->mutex);
-    const auto timeout = method == "runtime.handshake" ? std::chrono::seconds(30) : std::chrono::hours(2);
+    const auto timeout = skip_handshake ? std::chrono::seconds(30) : std::chrono::hours(2);
     if (!pending->cv.wait_for(plock, timeout, [&] { return pending->ready; })) {
         plock.unlock();
         const std::string error = "Linux runtime request timed out: " + method;
@@ -378,7 +447,7 @@ RpcBinaryReply RpcClient::request_impl(const std::string& method, const nlohmann
             m_pending.erase(id);
             m_last_error = error;
             m_handshake_ok = false;
-            m_reader_failed = true;
+            mark_failed_locked();
         }
         stop();
         return {make_error_payload(error), {}};

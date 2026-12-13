@@ -35,6 +35,10 @@
 #include <cstdlib>
 #include <regex>
 #include <thread>
+#include <future>
+#include <boost/asio/thread_pool.hpp>
+#include <boost/asio/post.hpp>
+#include <atomic>
 #include <string_view>
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/algorithm/string.hpp>
@@ -2614,7 +2618,21 @@ void GUI_App::init_networking_callbacks()
             if (is_closing()) {
                 return;
             }
-            CallAfter([this, dev_id, msg] {
+            // Queue UI updates in arrival order. Only decode immutable JSON off the UI thread.
+            std::shared_ptr<std::future<nlohmann::json>> decoded;
+            if (msg.size() >= 4096) {
+                try {
+                    static boost::asio::thread_pool parser(1);
+                    std::packaged_task<nlohmann::json()> task([msg] {
+                        return nlohmann::json::parse(msg, nullptr, false);
+                    });
+                    decoded = std::make_shared<std::future<nlohmann::json>>(task.get_future());
+                    boost::asio::post(parser, std::move(task));
+                } catch (const std::exception&) {
+                    decoded.reset();
+                }
+            }
+            CallAfter([this, dev_id, msg, decoded] {
                 if (is_closing())
                     return;
 
@@ -2623,12 +2641,25 @@ void GUI_App::init_networking_callbacks()
                 }
 
                 if (MachineObject* obj = m_device_manager->get_my_machine(dev_id)) {
-                    obj->parse_json("lan", msg);
+                    const auto begin = std::chrono::steady_clock::now();
+                    nlohmann::json document;
+                    bool ready = decoded && decoded->wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+                    if (ready) {
+                        try { document = decoded->get(); }
+                        catch (const std::exception&) { ready = false; }
+                    }
+                    obj->parse_json("lan", msg, false, ready ? &document : nullptr);
+                    const auto parsed = std::chrono::steady_clock::now();
                     // Orca: skip it if it doesn't support subscription based filament sync
                     if (this->m_device_manager->get_selected_machine() == obj &&
                         m_agent->get_filament_sync_mode() == FilamentSyncMode::subscription) {
                         GUI::wxGetApp().sidebar().load_ams_list(obj);
                     }
+                    const auto end = std::chrono::steady_clock::now();
+                    if (end - begin > std::chrono::milliseconds(250))
+                        BOOST_LOG_TRIVIAL(warning) << "LAN status slow: parse_ms="
+                            << std::chrono::duration_cast<std::chrono::milliseconds>(parsed - begin).count()
+                            << " selection_and_ams_ms=" << std::chrono::duration_cast<std::chrono::milliseconds>(end - parsed).count();
                 }
 
                 if (GUI::wxGetApp().plater())
@@ -3594,7 +3625,10 @@ bool GUI_App::on_init_inner()
             // If there are substitutions in system profiles, then a "reconfigure" event shall be triggered, which will force
             // installation of a compatible system preset, thus nullifying the system preset substitutions.
             if (scrn) { scrn->SetText(_L("Loading printer & filament profiles") + dots, 30); wxYield(); }
+            const auto started = std::chrono::steady_clock::now();
             init_params->preset_substitutions = preset_bundle->load_presets(*app_config, ForwardCompatibilitySubstitutionRule::EnableSystemSilent);
+            BOOST_LOG_TRIVIAL(info) << "Startup preset load ms="
+                << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
         }
         catch (const std::exception& ex) {
             show_error(nullptr, ex.what());
@@ -3915,6 +3949,49 @@ static bool local_runtime_helper_copy_allowed(const std::string& file_name)
     return true;
 }
 
+#ifdef _WIN32
+// A same-size replacement with a preserved timestamp must still invalidate the comparison.
+static std::string rootfs_stamp(const boost::filesystem::path& path)
+{
+    HANDLE file = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ, nullptr,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return {};
+    FILE_BASIC_INFO basic{};
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool ok = GetFileInformationByHandleEx(file, FileBasicInfo, &basic, sizeof(basic)) &&
+                    GetFileInformationByHandle(file, &info);
+    CloseHandle(file);
+    if (!ok || !basic.ChangeTime.QuadPart || (!info.nFileIndexHigh && !info.nFileIndexLow))
+        return {};
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << info.dwVolumeSerialNumber << ':' << info.nFileIndexHigh << ':' << info.nFileIndexLow
+        << ':' << basic.ChangeTime.QuadPart << ':' << info.nFileSizeHigh << ':' << info.nFileSizeLow;
+    return out.str();
+}
+
+static bool same_runtime_archive(const boost::filesystem::path& src, const boost::filesystem::path& dst)
+{
+    const auto a = rootfs_stamp(src), b = rootfs_stamp(dst);
+    if (a.empty() || b.empty())
+        return check_copy(src.string(), dst.string()) == CopyFileResult::SUCCESS;
+    const auto cache = dst.parent_path() / ".rootfs-comparison";
+    const auto stamp = a + "|" + b;
+    std::string previous;
+    if (std::getline(boost::nowide::ifstream(cache.string()), previous) && previous == stamp) {
+        BOOST_LOG_TRIVIAL(info) << "WSL rootfs unchanged";
+        return true;
+    }
+    if (check_copy(src.string(), dst.string()) != CopyFileResult::SUCCESS)
+        return false;
+    if (rootfs_stamp(src) != a || rootfs_stamp(dst) != b)
+        return false;
+    boost::nowide::ofstream(cache.string()) << stamp;
+    return true;
+}
+#endif
+
 void copy_runtime_file_if_exists(const boost::filesystem::path& src_dir,
                                           const boost::filesystem::path& dst_dir,
                                           const std::string& file_name)
@@ -3932,7 +4009,9 @@ void copy_runtime_file_if_exists(const boost::filesystem::path& src_dir,
 
     if (boost::filesystem::exists(dst)) {
 #ifdef _WIN32
-        if (check_copy(src.string(), dst.string()) == CopyFileResult::SUCCESS)
+        if (file_name == Slic3r::SlicerLinuxRuntime::windows_wsl_rootfs_file_name()
+                ? same_runtime_archive(src, dst)
+                : check_copy(src.string(), dst.string()) == CopyFileResult::SUCCESS)
             return;
 #else
         boost::system::error_code eq_ec;
@@ -4336,7 +4415,38 @@ bool GUI_App::on_init_network(bool try_backup)
             BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << ": no installed component version found, need to download";
             mark_networking_need_update();
         } else {
-            int load_agent_dll = Slic3r::NetworkAgent::initialize_network_module(false, config_version);
+            int load_agent_dll;
+#ifdef _WIN32
+            if (!m_device_manager && !try_backup && Slic3r::SlicerLinuxRuntime::enabled()) {
+                // Overlap the WSL handshake with read-only prefetch. Do not dispatch
+                // callbacks while the network module holds its initialization lock.
+                std::future<int> network;
+                try {
+                    network = std::async(std::launch::async, [config_version] {
+                        return Slic3r::NetworkAgent::initialize_network_module(false, config_version);
+                    });
+                } catch (const std::system_error&) {
+                    // Preserve the synchronous startup path on resource exhaustion.
+                }
+                if (network.valid()) {
+                    const auto dir = boost::filesystem::path(data_dir()) / PRESET_SYSTEM_DIR;
+                    boost::system::error_code ec;
+                    char buf[16384];
+                    for (boost::filesystem::recursive_directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+                        if (network.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                            break;
+                        if (it->path().extension() == ".json" && boost::filesystem::is_regular_file(it->symlink_status(ec))) {
+                            boost::nowide::ifstream in(it->path().string(), std::ios::binary);
+                            in.read(buf, sizeof(buf));
+                        }
+                    }
+                    load_agent_dll = network.get();
+                } else {
+                    load_agent_dll = Slic3r::NetworkAgent::initialize_network_module(false, config_version);
+                }
+            } else
+#endif
+                load_agent_dll = Slic3r::NetworkAgent::initialize_network_module(false, config_version);
         __retry:
             if (!load_agent_dll) {
                 BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << ": network module loaded";

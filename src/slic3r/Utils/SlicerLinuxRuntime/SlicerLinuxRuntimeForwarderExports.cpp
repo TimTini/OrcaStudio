@@ -748,6 +748,7 @@ using namespace BBL;
 using Slic3r::BBLModelTask;
 using Slic3r::OnGetSubTaskFn;
 
+SLICER_LINUX_RUNTIME_EXPORT int orca_runtime_session() { return RpcClient::instance().session(); }
 SLICER_LINUX_RUNTIME_EXPORT bool bambu_network_check_debug_consistent(bool) { return true; }
 SLICER_LINUX_RUNTIME_EXPORT std::string bambu_network_get_version() { return runtime_reported_version(); }
 

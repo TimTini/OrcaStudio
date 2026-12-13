@@ -1,3 +1,4 @@
+#include "slic3r/Utils/LanIdleRetry.hpp"
 #include "SendToPrinter.hpp"
 #include "I18N.hpp"
 
@@ -938,6 +939,8 @@ void SendToPrinterDialog::on_auto_retry_0500_409d_timer(wxTimerEvent& event)
 
 void SendToPrinterDialog::on_ok(wxCommandEvent &event)
 {
+    lan_idle_retry().stop();
+    print_start_watch().stop();
     BOOST_LOG_TRIVIAL(info) << "print_job: on_ok to send !";
     m_is_canceled = false;
     Enable_Send_Button(false);

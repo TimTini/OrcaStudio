@@ -1,4 +1,6 @@
 #include "libslic3r/libslic3r.h"
+#include "slic3r/Utils/LanIdleRetry.hpp"
+#include "slic3r/Utils/BBLPrinterAgent.hpp"
 #include "DeviceManager.hpp"
 #include "libslic3r/Time.hpp"
 #include "libslic3r/Thread.hpp"
@@ -156,6 +158,7 @@ inline void auto_ignore_print_error_if_needed(Slic3r::MachineObject* obj)
     }
 
     const auto now = std::chrono::steady_clock::now();
+    Slic3r::lan_idle_retry().stop();
     Slic3r::GUI::wxGetApp().begin_bmcu_auto_retry(obj->get_dev_id());
     const bool is_new_error = obj->last_auto_ignored_print_error_ != active_error;
 
@@ -1491,6 +1494,14 @@ bool MachineObject::canEnableTimelapse(wxString &error_message) const
 
 int MachineObject::command_get_version(bool with_retry)
 {
+    if (is_lan_mode_printer()) {
+        static thread_local std::string last_device;
+        static thread_local std::chrono::steady_clock::time_point last_request;
+        const auto now = std::chrono::steady_clock::now();
+        if (last_device == get_dev_id() && now - last_request < std::chrono::seconds(3)) return -1;
+        last_device = get_dev_id();
+        last_request = now;
+    }
     BOOST_LOG_TRIVIAL(info) << "command_get_version";
     json j;
     j["info"]["sequence_id"] = std::to_string(MachineObject::m_sequence_id++);
@@ -2900,6 +2911,11 @@ bool MachineObject::is_camera_busy_off()
 
 int MachineObject::publish_json(const json& json_item, int qos, int flag)
 {
+    if (json_item.contains("print")) {
+        const auto cmd = json_item["print"].value("command", "");
+        if (cmd == "stop" || cmd == "pause" || cmd == "resume" || cmd == "project_file" || cmd == "gcode_file")
+            lan_idle_retry().stop();
+    }
     int rtn = 0;
     if (is_lan_mode_printer()) {
         rtn = local_publish_json(json_item.dump(), qos, flag);
@@ -2965,7 +2981,7 @@ static ENUM enum_index_of(char const *key, char const **enum_names, int enum_cou
     return defl;
 }
 
-int MachineObject::parse_json(std::string tunnel, std::string payload, bool key_field_only)
+int MachineObject::parse_json(std::string tunnel, std::string payload, bool key_field_only, nlohmann::json* decoded)
 {
 #ifdef ORCA_NETWORK_DEBUG
     BOOST_LOG_TRIVIAL(info) << "parse_json: payload = " << payload;
@@ -2988,7 +3004,7 @@ int MachineObject::parse_json(std::string tunnel, std::string payload, bool key_
     json j_pre;
     bool parse_ok = false;
     try {
-        j_pre = json::parse(payload);
+        j_pre = decoded && !decoded->is_discarded() ? std::move(*decoded) : json::parse(payload);
         parse_ok = true;
     }
     catch(...) {
@@ -3006,6 +3022,17 @@ int MachineObject::parse_json(std::string tunnel, std::string payload, bool key_
         CNumericLocalesSetter locales_setter;
         if (j_pre.empty()) {
             return 0;
+        }
+        if (j_pre.contains("print")) print_start_watch().observe(dev_id, j_pre["print"]);
+        if (tunnel == "lan" && j_pre.contains("print")) {
+            const auto ticket = lan_idle_retry().observe(dev_id, j_pre["print"]);
+            if (ticket && m_agent && is_lan_mode_printer() && is_connected() && !is_connecting() &&
+                !GUI::wxGetApp().is_bmcu_auto_retry_active(dev_id) &&
+                GUI::wxGetApp().getDeviceManager() && GUI::wxGetApp().getDeviceManager()->get_selected_machine() == this) {
+                auto printer = std::dynamic_pointer_cast<BBLPrinterAgent>(m_agent->get_printer_agent());
+                if (printer && printer->retry_last_print_request(dev_id, ticket))
+                    BOOST_LOG_TRIVIAL(info) << "LAN idle retry: two fresh idle confirmations";
+            }
         }
         if (j_pre.contains("print")) {
             if (m_active_state == NotActive) m_active_state = Active;

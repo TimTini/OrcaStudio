@@ -1,3 +1,4 @@
+#include "slic3r/Utils/LanIdleRetry.hpp"
 #include "PrintJob.hpp"
 #include "libslic3r/MTUtils.hpp"
 #include "libslic3r/Model.hpp"
@@ -133,6 +134,8 @@ wxString PrintJob::get_http_error_msg(unsigned int status, std::string body)
 
 void PrintJob::process(Ctl &ctl)
 {
+    lan_idle_retry().stop();
+    print_start_watch().stop();
     /* display info */
     std::string msg;
     wxString error_str;
@@ -465,11 +468,12 @@ void PrintJob::process(Ctl &ctl)
                             }
                         }
                         else if (stage == SendingPrintJobStage::PrintingStageFinished) {
-                            msg = format(_u8L("Successfully sent. Will automatically jump to the device page in %ss"), info);
+                            msg = _u8L("File sent. Waiting for the printer to start...");
                             if (m_print_job_completed_id == wxGetApp().plater()->get_send_calibration_finished_event()) {
                                 msg = format(_u8L("Successfully sent. Will automatically jump to the next page in %ss"), info);
                             }
-                            ctl.clear_percent();
+                            if (m_print_job_completed_id != wxGetApp().plater()->get_print_finished_event())
+                                ctl.clear_percent();
                         } else {
                             if (this->connection_type == "lan") {
                                 msg = _u8L("Sending print job over LAN");
@@ -566,6 +570,8 @@ void PrintJob::process(Ctl &ctl)
             return true;
     };
 
+    const auto watch = m_print_job_completed_id == m_plater->get_print_finished_event()
+        ? print_start_watch().begin(m_dev_id, params.project_name) : 0L;
     if (m_print_type == "from_sdcard_view") {
         BOOST_LOG_TRIVIAL(info) << "print_job: try to send with cloud, model is sdcard view";
         ctl.update_status(curr_percent, _u8L("Sending print job through cloud service"));
@@ -633,9 +639,26 @@ void PrintJob::process(Ctl &ctl)
             }
         }
     } else {
+        auto send_local = [&]() {
+            std::uint64_t ticket = 0;
+            if (m_print_type == "from_normal" && params.task_use_ams && !wxGetApp().is_bmcu_auto_retry_active(params.dev_id)) {
+                std::string hash;
+                try {
+                    if (bbl_calc_md5(params.filename, hash)) {
+                        if (watch) print_start_watch().expect_hash(watch, hash);
+                        ticket = lan_idle_retry().arm(params.dev_id, hash);
+                    }
+                } catch (...) {
+                    BOOST_LOG_TRIVIAL(warning) << "LAN idle retry unavailable: cannot fingerprint file";
+                }
+            }
+            const int rc = m_agent->start_local_print(params, update_fn, cancel_fn);
+            if (ticket) lan_idle_retry().complete(ticket, rc == 0 && !cancel_fn());
+            return rc;
+        };
         if (this->could_emmc_print) {
             ctl.update_status(curr_percent, _u8L("Sending print job over LAN"));
-            result = m_agent->start_local_print(params, update_fn, cancel_fn);
+            result = send_local();
         } else {
             switch(this->sdcard_state) {
                 case DevStorage::SdcardState::NO_SDCARD:
@@ -645,7 +668,7 @@ void PrintJob::process(Ctl &ctl)
                     if(this->has_sdcard) {
                         // means the storage is abnormal but can be used option is enabled
                         ctl.update_status(curr_percent, _u8L("Sending print job over LAN, but the Storage in the printer is abnormal and print-issues may be caused by this."));
-                        result = m_agent->start_local_print(params, update_fn, cancel_fn);
+                        result = send_local();
                         break;
                     }
                     ctl.update_status(curr_percent, _u8L("The Storage in the printer is abnormal. Please replace it with a normal Storage before sending print job to printer."));
@@ -655,7 +678,7 @@ void PrintJob::process(Ctl &ctl)
                     return;
                 case DevStorage::SdcardState::HAS_SDCARD_NORMAL:
                     ctl.update_status(curr_percent, _u8L("Sending print job over LAN"));
-                    result = m_agent->start_local_print(params, update_fn, cancel_fn);
+                    result = send_local();
                     break;
                 default:
                     ctl.update_status(curr_percent, _u8L("Encountered an unknown error with the Storage status. Please try again."));
@@ -700,6 +723,7 @@ void PrintJob::process(Ctl &ctl)
 
         BOOST_LOG_TRIVIAL(error) << "print_job: send ok.";
         wxCommandEvent* evt = new wxCommandEvent(m_print_job_completed_id);
+        if (watch) evt->SetExtraLong(watch);
         if (!m_completed_evt_data.empty())
             evt->SetString(m_completed_evt_data);
         else

@@ -1,3 +1,5 @@
+#include "slic3r/Utils/LanIdleRetry.hpp"
+#include "libslic3r/Utils.hpp"
 #include "BBLPrinterAgent.hpp"
 #include "BBLNetworkPlugin.hpp"
 #include "NetworkAgentFactory.hpp"
@@ -10,6 +12,20 @@
 namespace Slic3r {
 
 BBLPrinterAgent::BBLPrinterAgent() = default;
+
+// Zero denotes a plugin without WSL session tracking. Negative means disconnected.
+int BBLPrinterAgent::runtime_session()
+{
+#ifdef _WIN32
+    auto guard = BBLNetworkPlugin::lock_module_for_call();
+    auto module = BBLNetworkPlugin::instance().get_networking_module();
+    if (module) {
+        auto session = reinterpret_cast<int (*)()>(GetProcAddress(module, "orca_runtime_session"));
+        if (session) return session();
+    }
+#endif
+    return 0;
+}
 
 BBLPrinterAgent::~BBLPrinterAgent()
 {
@@ -99,6 +115,7 @@ void BBLPrinterAgent::remember_last_print_request(LastPrintRequestType type,
                                                  OnWaitFn)
 {
     std::lock_guard<std::mutex> lock(m_last_print_request_mutex);
+    m_last_print_request.session = runtime_session();
     m_last_print_request.type = type;
     m_last_print_request.params = params;
     m_last_print_request.update_fn = nullptr;
@@ -109,8 +126,11 @@ void BBLPrinterAgent::remember_last_print_request(LastPrintRequestType type,
     ++m_last_print_request.generation;
 }
 
-bool BBLPrinterAgent::retry_last_print_request(const std::string& dev_id)
+bool BBLPrinterAgent::retry_last_print_request(const std::string& dev_id, std::uint64_t idle_ticket)
 {
+    if (!idle_ticket) lan_idle_retry().stop();
+    const int session = runtime_session();
+    if (session < 0) return false;
     LastPrintRequestType type = LastPrintRequestType::none;
     PrintParams params{};
     OnUpdateStatusFn update_fn = nullptr;
@@ -121,12 +141,15 @@ bool BBLPrinterAgent::retry_last_print_request(const std::string& dev_id)
 
     {
         std::lock_guard<std::mutex> lock(m_last_print_request_mutex);
-        if (m_last_print_request.type == LastPrintRequestType::none) {
+        if (m_last_print_request.session != session || m_last_print_request.type == LastPrintRequestType::none) {
             return false;
         }
         if (!dev_id.empty() && !m_last_print_request.params.dev_id.empty() && m_last_print_request.params.dev_id != dev_id) {
             return false;
         }
+        if (idle_ticket && (m_last_print_request.type != LastPrintRequestType::start_local_print ||
+                            m_last_print_request.retry_count >= 2 || m_last_print_request.params.dev_id != dev_id))
+            return false;
         if (m_last_print_request.retry_in_flight) {
             return true;
         }
@@ -173,7 +196,7 @@ bool BBLPrinterAgent::retry_last_print_request(const std::string& dev_id)
         auto done = std::make_shared<std::atomic<bool>>(false);
         RetryWorker worker;
         worker.done = done;
-        worker.thread = std::thread([this, type, params, update_fn, cancel_fn, wait_fn, retry_count, generation, done]() mutable {
+        worker.thread = std::thread([this, type, params, update_fn, cancel_fn, wait_fn, retry_count, generation, done, idle_ticket, session]() mutable {
             BOOST_LOG_TRIVIAL(info)
                 << "auto retry last print request attempt=" << retry_count
                 << "/3, dev_id=" << params.dev_id;
@@ -181,17 +204,33 @@ bool BBLPrinterAgent::retry_last_print_request(const std::string& dev_id)
             for (int i = 0; i < 30 && !m_retry_shutdown.load(std::memory_order_acquire); ++i)
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
-            bool invoke = false;
-            {
+            auto still_current = [this, generation] {
                 std::lock_guard<std::mutex> lock(m_last_print_request_mutex);
-                invoke = !m_retry_shutdown.load(std::memory_order_acquire) &&
-                         m_last_print_request.generation == generation &&
-                         m_last_print_request.retry_in_flight;
-                if (!invoke && m_last_print_request.generation == generation)
-                    m_last_print_request.retry_in_flight = false;
-            }
+                return !m_retry_shutdown.load(std::memory_order_acquire) &&
+                       m_last_print_request.generation == generation &&
+                       m_last_print_request.retry_in_flight;
+            };
+            bool invoke = still_current();
 
+            if (idle_ticket && invoke) {
+                std::string hash;
+                try {
+                    invoke = bbl_calc_md5(params.filename, hash) &&
+                             lan_idle_retry().claim(idle_ticket, params.dev_id, hash);
+                } catch (...) { invoke = false; }
+                cancel_fn = [still_current, idle_ticket] {
+                    return !still_current() || !lan_idle_retry().uploading_now(idle_ticket);
+                };
+            }
+            // Hashing may outlive this job. Never cancel a newer job's ticket.
+            if (invoke && (runtime_session() != session || !still_current() || (idle_ticket && cancel_fn())))
+                invoke = false;
+            if (idle_ticket) {
+                if (!invoke) lan_idle_retry().stop(idle_ticket);
+                BOOST_LOG_TRIVIAL(info) << "LAN idle retry: final check=" << invoke;
+            }
             const int result = invoke ? invoke_print_request_untracked(type, params, update_fn, cancel_fn, wait_fn) : -1;
+            if (idle_ticket && invoke) lan_idle_retry().retry_complete(idle_ticket, result == 0);
 
             BOOST_LOG_TRIVIAL(info)
                 << "auto retry last print request result=" << result
@@ -255,6 +294,7 @@ int BBLPrinterAgent::connect_printer(std::string dev_id, std::string dev_ip, std
 
 int BBLPrinterAgent::disconnect_printer()
 {
+    lan_idle_retry().disconnected();
     auto& plugin = BBLNetworkPlugin::instance();
     auto module_lock = BBLNetworkPlugin::lock_module_for_call();
     auto agent = plugin.get_agent();

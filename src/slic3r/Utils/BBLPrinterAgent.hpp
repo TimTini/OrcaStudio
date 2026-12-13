@@ -83,7 +83,8 @@ public:
     int set_queue_on_main_fn(QueueOnMainFn fn) override;
     FilamentSyncMode get_filament_sync_mode() const override;
 
-    bool retry_last_print_request(const std::string& dev_id);
+    static int runtime_session();
+    bool retry_last_print_request(const std::string& dev_id, std::uint64_t idle_ticket = 0);
 
 private:
     enum class LastPrintRequestType {
@@ -100,6 +101,7 @@ private:
         OnUpdateStatusFn update_fn = nullptr;
         WasCancelledFn cancel_fn = nullptr;
         OnWaitFn wait_fn = nullptr;
+        int session = 0;
         int retry_count = 0;
         bool retry_in_flight = false;
         std::uint64_t generation = 0;
