@@ -4295,18 +4295,20 @@ void SelectMachineDialog::on_timer(wxTimerEvent &event)
         using Step = LanIdleRetry::Step;
         const auto progress = lan_idle_retry().progress(m_printer_last_select);
         wxString text;
-        if (status == PrintStartWatch::Status::unconfirmed)
+        if (status == PrintStartWatch::Status::unconfirmed) {
+            lan_idle_retry().stop();
             text = _L("Start not confirmed. Check the printer before resending.");
+        }
         else if (progress.step == Step::resending)
-            text = wxString::Format(_L("Resending print job (%u/2)..."), progress.attempt);
+            text = wxString::Format(_L("Resending print job (%u/%u)..."), progress.attempt, LanIdleRetry::max_resends);
         else if (progress.step == Step::queued_retry)
-            text = wxString::Format(_L("Preparing retry (%u/2)..."), progress.attempt);
+            text = wxString::Format(_L("Preparing retry (%u/%u)..."), progress.attempt, LanIdleRetry::max_resends);
         else if (progress.step == Step::checking)
-            text = wxString::Format(_L("Checking printer before retry (%u/2)..."), progress.attempt);
+            text = wxString::Format(_L("Checking printer before retry (%u/%u)..."), progress.attempt, LanIdleRetry::max_resends);
         else if (progress.step == Step::stopped)
             text = _L("No more retries. Waiting for print confirmation...");
         else if (progress.attempt)
-            text = wxString::Format(_L("Retry %u/2 sent. Waiting for print confirmation..."), progress.attempt);
+            text = wxString::Format(_L("Retry %u/%u sent. Waiting for print confirmation..."), progress.attempt, LanIdleRetry::max_resends);
         else
             text = _L("Waiting for the printer to start...");
         if (m_status_bar->get_status_text() != text) {

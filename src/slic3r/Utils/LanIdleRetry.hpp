@@ -17,7 +17,7 @@ class LanIdleRetry {
     std::mutex mutex;
     std::uint64_t generation = 0;
     std::string device, digest, file, name, seq;
-    Time ack{}, since{}, probe{}, confirmed{};
+    Time ack{}, since{}, probe{}, confirmed{}, limit{};
     unsigned probes = 0, attempts = 0;
     std::string acceptance;
     bool in_transfer = false;
@@ -37,6 +37,8 @@ class LanIdleRetry {
     }
     void invalidate() { phase = off; in_transfer = false; ++generation; }
 public:
+    static constexpr unsigned max_resends = 10;
+    static constexpr unsigned watch_minutes = 15;
     // Losing the LAN session invalidates evidence collected before the disconnect.
     void disconnected() {
         std::lock_guard<std::mutex> lock(mutex);
@@ -53,22 +55,23 @@ public:
         acceptance.clear();
         in_transfer = false;
         attempts = probes = 0;
-        last_probe = probe = confirmed = Time{};
+        last_probe = probe = confirmed = limit = Time{};
         phase = id.empty() || md5.size()!=32 ? off : awaiting;
         since = now;
         return ++generation;
     }
-    void complete(std::uint64_t ticket, bool success) {
+    void complete(std::uint64_t ticket, bool success, Time now = Clock::now()) {
         std::lock_guard<std::mutex> lock(mutex);
         if (ticket != generation) return;
         sent = success;
         if (!sent) invalidate();
+        else limit = now + std::chrono::minutes(watch_minutes);
     }
     void retry_complete(std::uint64_t ticket, bool success, Time now = Clock::now()) {
         std::lock_guard<std::mutex> lock(mutex);
         if (ticket != generation || !in_transfer) return;
         in_transfer = false;
-        if (!success || attempts >= 2) invalidate();
+        if (!success || attempts >= max_resends) invalidate();
         else {
             sent = true;
             // The transport may return before the printer ACK. Never invent one.
@@ -81,6 +84,7 @@ public:
         if (phase == off) return false;
         if (device != id) { invalidate(); return false; }
         if (in_transfer || phase == queued) return false;
+        if (limit != Time{} && now >= limit) { invalidate(); return false; }
         if (now - since > seconds(90)) { invalidate(); return false; }
         if (!sent || phase != idle || now-ack < seconds(attempts ? 35 : 20) || now-since < seconds(5)) return false;
         if (probes >= 3 || (probes && now-last_probe < seconds(5))) return false;
@@ -93,7 +97,7 @@ public:
         std::lock_guard<std::mutex> lock(mutex);
         if (phase == off || id != device) return 0;
         auto cancel = [&]() -> std::uint64_t { invalidate(); return 0; };
-        if ((!in_transfer && now-since > seconds(90)) || !p.is_object()) return cancel();
+        if ((!in_transfer && ((limit != Time{} && now >= limit) || now-since > seconds(90))) || !p.is_object()) return cancel();
         try {
             const auto cmd = p.value("command", "");
             if (cmd=="stop" || cmd=="pause" || cmd=="resume" || cmd=="gcode_file") return cancel();
@@ -108,7 +112,7 @@ public:
                 if (phase==uploading) {
                     if (p.at("file")!=file || p.at("subtask_name")!=name) return cancel();
                     // A delayed copy of the previous ACK cannot authorize another round.
-                    if (attempts >= 2 || acceptance.empty() || next.empty() || next==acceptance) return 0;
+                    if (attempts >= max_resends || acceptance.empty() || next.empty() || next==acceptance) return 0;
                     if (next.size()<acceptance.size() || (next.size()==acceptance.size() && next<acceptance)) return cancel();
                     probes = 0;
                     confirmed = probe = last_probe = Time{};
@@ -164,7 +168,8 @@ public:
         std::lock_guard<std::mutex> lock(mutex);
         if (phase!=queued || generation!=ticket || id!=device || md5!=digest) return false;
         if (now-since>=std::chrono::seconds(8)) { invalidate(); return false; }
-        if (attempts >= 2 || in_transfer) return false;
+        if (limit != Time{} && now >= limit) { invalidate(); return false; }
+        if (attempts >= max_resends || in_transfer) return false;
         ++attempts;
         sent = false;
         in_transfer = true;
@@ -186,8 +191,17 @@ public:
         std::lock_guard<std::mutex> lock(mutex);
         return in_transfer && generation==ticket;
     }
+    bool armed_for(const std::string& id, const std::string& md5) {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (phase==off || device!=id) return false;
+        if (!md5.empty() && digest!=md5) return false;
+        return true;
+    }
 };
+inline LanIdleRetry& lan_idle_retry();
 // Upload success and the printer status may arrive in either order.
+class PrintStartWatch;
+inline PrintStartWatch& print_start_watch();
 class PrintStartWatch {
     using Clock = std::chrono::steady_clock;
     std::mutex mutex;
@@ -226,10 +240,23 @@ public:
         return Status::waiting;
     }
     void delivered(long key) {
+        bool longer = false;
+        if (this==&print_start_watch()) {
+            std::string id, md5;
+            long current = 0;
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                id = device;
+                md5 = expected_hash;
+                current = token;
+            }
+            if (current==key && key!=0)
+                longer = lan_idle_retry().armed_for(id, md5);
+        }
         std::lock_guard<std::mutex> lock(mutex);
         if (token==key && key!=0) {
             sent=true;
-            deadline=Clock::now()+std::chrono::minutes(5);
+            deadline=Clock::now()+std::chrono::minutes(longer ? LanIdleRetry::watch_minutes : 5);
         }
     }
     void observe(const std::string& id, const nlohmann::json& p) {

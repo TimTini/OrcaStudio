@@ -138,6 +138,7 @@ bool BBLPrinterAgent::retry_last_print_request(const std::string& dev_id, std::u
     OnWaitFn wait_fn = nullptr;
     int retry_count = 0;
     std::uint64_t generation = 0;
+    int max_retries = idle_ticket ? static_cast<int>(LanIdleRetry::max_resends) : 3;
 
     {
         std::lock_guard<std::mutex> lock(m_last_print_request_mutex);
@@ -148,12 +149,12 @@ bool BBLPrinterAgent::retry_last_print_request(const std::string& dev_id, std::u
             return false;
         }
         if (idle_ticket && (m_last_print_request.type != LastPrintRequestType::start_local_print ||
-                            m_last_print_request.retry_count >= 2 || m_last_print_request.params.dev_id != dev_id))
+                            m_last_print_request.params.dev_id != dev_id))
             return false;
         if (m_last_print_request.retry_in_flight) {
             return true;
         }
-        if (m_last_print_request.retry_count >= 3) {
+        if (m_last_print_request.retry_count >= max_retries) {
             return false;
         }
 
@@ -196,10 +197,10 @@ bool BBLPrinterAgent::retry_last_print_request(const std::string& dev_id, std::u
         auto done = std::make_shared<std::atomic<bool>>(false);
         RetryWorker worker;
         worker.done = done;
-        worker.thread = std::thread([this, type, params, update_fn, cancel_fn, wait_fn, retry_count, generation, done, idle_ticket, session]() mutable {
+        worker.thread = std::thread([this, type, params, update_fn, cancel_fn, wait_fn, retry_count, generation, done, idle_ticket, session, max_retries]() mutable {
             BOOST_LOG_TRIVIAL(info)
                 << "auto retry last print request attempt=" << retry_count
-                << "/3, dev_id=" << params.dev_id;
+                << "/" << max_retries << ", dev_id=" << params.dev_id;
 
             for (int i = 0; i < 30 && !m_retry_shutdown.load(std::memory_order_acquire); ++i)
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -235,7 +236,7 @@ bool BBLPrinterAgent::retry_last_print_request(const std::string& dev_id, std::u
             BOOST_LOG_TRIVIAL(info)
                 << "auto retry last print request result=" << result
                 << ", attempt=" << retry_count
-                << "/3, dev_id=" << params.dev_id;
+                << "/" << max_retries << ", dev_id=" << params.dev_id;
             {
                 std::lock_guard<std::mutex> lock(m_last_print_request_mutex);
                 if (m_last_print_request.generation == generation)
