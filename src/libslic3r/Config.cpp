@@ -911,6 +911,13 @@ int ConfigBase::load_from_json(const std::string &file, ConfigSubstitutionContex
             BOOST_LOG_TRIVIAL(error) << __FUNCTION__ << ": no config defs!";
             return -1;
         }
+        // Legacy Orca process presets selected scarf directly, with the ordinary seam gap.
+        if (j.contains("seam_slope_type") && j["seam_slope_type"] != "none" &&
+            !j.contains("override_filament_scarf_seam_setting") && config_def->get("override_filament_scarf_seam_setting")) {
+            j["override_filament_scarf_seam_setting"] = "1";
+            if (!j.contains("seam_slope_gap"))
+                j["seam_slope_gap"] = j.contains("seam_gap") ? j["seam_gap"] : json("10%");
+        }
         //parse the json elements
         for (auto it = j.begin(); it != j.end(); it++) {
             if (boost::iequals(it.key(),BBL_JSON_KEY_VERSION)) {

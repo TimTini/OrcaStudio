@@ -68,6 +68,7 @@ struct SeamCandidate {
   float visibility;
   float overhang;
   float unsupported_dist;
+  float extra_overhang_point = 0.0f;
   // distance inside the merged layer regions, for detecting perimeter points which are hidden indside the print (e.g. multimaterial join)
   // Negative sign means inside the print, comes from EdgeGrid structure
   float embedded_distance;

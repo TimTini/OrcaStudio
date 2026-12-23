@@ -209,11 +209,16 @@ class PrintStartWatch {
     Clock::time_point deadline{};
     long token = 0;
     bool sent = false, running = false;
+    bool started = false, awaiting_retry_ack = false;
+    std::string last_ack;
+    Clock::time_point idle_report{};
 public:
     long begin(const std::string& id, const std::string& job) {
         std::lock_guard<std::mutex> lock(mutex);
         device=id; name=job; file.clear(); expected_hash.clear();
-        sent=running=false;
+        sent=running=started=awaiting_retry_ack=false;
+        last_ack.clear();
+        idle_report={};
         deadline=Clock::now()+std::chrono::minutes(10);
         token = token==2147483647L ? 1 : token+1;
         return token;
@@ -238,6 +243,21 @@ public:
         if (!sent) return Status::sending;
         if (device.empty() || device!=id || now>=deadline) return Status::unconfirmed;
         return Status::waiting;
+    }
+    void require_new_ack(const std::string& id) {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (device == id) {
+            idle_report={};
+            awaiting_retry_ack=true;
+        }
+    }
+    // A BMCU fallback after LAN retries needs its own fresh, matching status.
+    long fallback_token(const std::string& id, const std::string& hash, Clock::time_point now = Clock::now()) {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (!sent || started || awaiting_retry_ack || device.empty() || device != id || hash.empty() || hash != expected_hash ||
+            file.empty() || name.empty() || now >= deadline || idle_report == Clock::time_point{} ||
+            now < idle_report || now - idle_report > std::chrono::seconds(6)) return 0;
+        return token;
     }
     void delivered(long key) {
         bool longer = false;
@@ -272,10 +292,20 @@ public:
                 auto job=p.value("subtask_name","");
                 if (p.value("result","")!="success" || job.empty() || path.empty() ||
                     (!file.empty() && (file!=path || name!=job))) { device.clear(); return; }
+                const auto seq = p.value("sequence_id", nlohmann::json{});
+                const auto next = seq.is_string() ? seq.get<std::string>() : seq.is_number_integer() ? seq.dump() : std::string{};
+                if (!next.empty() && next.size()<=20 && next.front()!='0' && next.find_first_not_of("0123456789")==std::string::npos &&
+                    (next.size()>last_ack.size() || (next.size()==last_ack.size() && next>last_ack))) {
+                    if (!last_ack.empty()) awaiting_retry_ack=false;
+                    last_ack=next;
+                }
                 file=path; name=job; running=false;
+                idle_report={};
             } else if (cmd=="stop" || cmd=="gcode_file") device.clear();
             else if (cmd=="push_status") {
                 auto state=p.value("gcode_state","");
+                if (state=="RUNNING" || state=="PAUSE" || state=="PREPARE") started=true;
+                idle_report={};
                 if (file.empty()) {
                     // Without an ACK require a fresh, named pre-print status before RUNNING.
                     if (!expected_hash.empty() || (state!="PREPARE" && state!="IDLE") ||
@@ -288,6 +318,14 @@ public:
                 }
                 if (state=="FAILED" || state=="FINISH" || state=="CANCELED") device.clear();
                 if (!state.empty()) running=state=="RUNNING";
+                auto zero = [&](const char *key) {
+                    return p.contains(key) && (p[key]==0 || p[key]=="0");
+                };
+                if (!started && state=="IDLE" && p.value("msg",-1)==0 && p.value("print_type","")=="idle" &&
+                    p.value("gcode_file","")==file && p.value("subtask_name","")==name &&
+                    zero("queue_number") && zero("queue_total") && zero("queue_sts") &&
+                    zero("mc_print_line_number") && zero("task_id") && zero("subtask_id"))
+                    idle_report=Clock::now();
             }
         } catch (const nlohmann::json::exception&) { device.clear(); }
     }

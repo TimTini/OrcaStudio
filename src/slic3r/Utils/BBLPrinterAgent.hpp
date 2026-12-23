@@ -84,7 +84,8 @@ public:
     FilamentSyncMode get_filament_sync_mode() const override;
 
     static int runtime_session();
-    bool retry_last_print_request(const std::string& dev_id, std::uint64_t idle_ticket = 0);
+    std::uint64_t lan_retry_generation(const std::string& dev_id) const;
+    bool retry_last_print_request(const std::string& dev_id, std::uint64_t idle_ticket = 0, std::uint64_t expected_generation = 0);
 
 private:
     enum class LastPrintRequestType {
@@ -102,7 +103,9 @@ private:
         WasCancelledFn cancel_fn = nullptr;
         OnWaitFn wait_fn = nullptr;
         int session = 0;
-        int retry_count = 0;
+        unsigned lan_retries = 0;
+        unsigned bmcu_retries = 0;
+        std::string lan_hash;
         bool retry_in_flight = false;
         std::uint64_t generation = 0;
     };

@@ -6627,8 +6627,12 @@ std::string GCode::extrude_loop(const ExtrusionLoop&        loop_ref,
     } else
         loop.split_at(last_pos, false);
 
-    const auto seam_scarf_type = m_config.seam_slope_type.value;
-    bool enable_seam_slope = ((seam_scarf_type == SeamScarfType::External && !is_hole) || seam_scarf_type == SeamScarfType::All) &&
+    const bool process_scarf = m_config.override_filament_scarf_seam_setting.value;
+    const auto seam_scarf_type = process_scarf ? m_config.seam_slope_type.value :
+        static_cast<SeamScarfType>(m_config.filament_scarf_seam_type.get_at(m_writer.filament()->id()));
+    const double scarf_length = process_scarf ? m_config.seam_slope_min_length.value :
+        m_config.filament_scarf_length.get_at(m_writer.filament()->id());
+    bool enable_seam_slope = (scarf_length > 0. || (process_scarf && m_config.seam_slope_entire_loop.value)) && ((seam_scarf_type == SeamScarfType::External && !is_hole) || seam_scarf_type == SeamScarfType::All) &&
         !m_config.spiral_mode &&
         (loop.role() == erExternalPerimeter || (loop.role() == erPerimeter && m_config.seam_slope_inner_walls)) &&
         layer_id() > 0;
@@ -6646,7 +6650,9 @@ std::string GCode::extrude_loop(const ExtrusionLoop&        loop_ref,
     // clip the path to avoid the extruder to get exactly on the first point of the loop;
     // if polyline was shorter than the clipping distance we'd get a null polyline, so
     // we discard it in that case
-    const double seam_gap = scale_(m_config.seam_gap.get_abs_value(nozzle_diameter));
+    const double seam_gap = scale_(!enable_seam_slope ? m_config.seam_gap.get_abs_value(nozzle_diameter) :
+        process_scarf ? m_config.seam_slope_gap.get_abs_value(nozzle_diameter) :
+        m_config.filament_scarf_gap.get_at(m_writer.filament()->id()).get_abs_value(nozzle_diameter));
     const bool seam_gap_applied = enable_seam_slope || m_enable_loop_clipping;
     const double seam_gap_distance_mm = seam_gap_applied ? unscale_(seam_gap) : 0.0;
     double seam_scarf_distance_mm = 0.0;
@@ -6778,14 +6784,10 @@ std::string GCode::extrude_loop(const ExtrusionLoop&        loop_ref,
         }
     } else {
         // Create seam slope
-        double start_slope_ratio;
-        if (m_config.seam_slope_start_height.percent) {
-            start_slope_ratio = m_config.seam_slope_start_height.value / 100.;
-        } else {
-            // Get the ratio against current layer height
-            double h = paths.front().height;
-            start_slope_ratio = m_config.seam_slope_start_height.value / h;
-        }
+        const double h = paths.front().height;
+        const double start_height = process_scarf ? m_config.seam_slope_start_height.get_abs_value(h) :
+            m_config.filament_scarf_height.get_at(m_writer.filament()->id()).get_abs_value(h);
+        double start_slope_ratio = h > 0. ? start_height / h : 0.;
         if (start_slope_ratio >= 1)
             start_slope_ratio = 0.99;
 
@@ -6795,7 +6797,7 @@ std::string GCode::extrude_loop(const ExtrusionLoop&        loop_ref,
         }
 
         const bool   slope_entire_loop        = m_config.seam_slope_entire_loop;
-        const double slope_min_length         = slope_entire_loop ? loop_length : std::min(m_config.seam_slope_min_length.value, loop_length);
+        const double slope_min_length         = slope_entire_loop ? loop_length : std::min(scarf_length, loop_length);
         const int    slope_steps              = m_config.seam_slope_steps;
         const double slope_max_segment_length = scale_(slope_min_length / slope_steps);
         seam_scarf_distance_mm = slope_min_length;
@@ -7278,6 +7280,16 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
     gcode += this->unretract();
     m_config.apply(m_calib_config);
 
+    double height_speed_limit = 0., height_acc_limit = 0.;
+    if (m_layer && path.role() > erNone && path.role() <= erGapFill && NOZZLE_CONFIG(enable_height_slowdown)) {
+        const double start = NOZZLE_CONFIG(slowdown_start_height);
+        const double end = NOZZLE_CONFIG(slowdown_end_height);
+        if (end > start && m_layer->print_z >= start) {
+            const double t = std::min(1., (m_layer->print_z - start) / (end - start));
+            height_speed_limit = (1. - t) * NOZZLE_CONFIG(slowdown_start_speed) + t * NOZZLE_CONFIG(slowdown_end_speed);
+            height_acc_limit = (1. - t) * NOZZLE_CONFIG(slowdown_start_acc) + t * NOZZLE_CONFIG(slowdown_end_acc);
+        }
+    }
     // Orca: optimize for Klipper, set acceleration and jerk in one command
     unsigned int acceleration_i = 0;
     double jerk = 0;
@@ -7305,6 +7317,7 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
         } else {
             acceleration = NOZZLE_CONFIG(default_acceleration);
         }
+        if (height_acc_limit >= 1.) acceleration = std::min(acceleration, height_acc_limit);
         acceleration_i = (unsigned int)floor(acceleration + 0.5);
     }
 
@@ -7584,6 +7597,11 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
                                          [speed](const ProcessedPoint &p) { return fabs(double(p.speed) - speed) > 1; }); // Ignore small speed variations (under 1mm/sec)
     }
 
+    if (height_speed_limit > 0.) {
+        speed = std::min(speed, height_speed_limit);
+        for (auto &point : new_points)
+            if (point.speed > height_speed_limit) point.speed = height_speed_limit;
+    }
     double F = speed * 60;  // convert mm/sec to mm/min
 
     // Orca: Dynamic PA

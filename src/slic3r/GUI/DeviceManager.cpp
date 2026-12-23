@@ -198,17 +198,21 @@ inline void auto_ignore_print_error_if_needed(Slic3r::MachineObject* obj)
         }
     }
 
-    if (retry_due) {
+    if (retry_due && !obj->is_in_printing_status(obj->print_status)) {
         bool retry_sent = false;
 
-        if (auto* manager = Slic3r::GUI::wxGetApp().getDeviceManager()) {
-            retry_sent = manager->trigger_auto_retry_print_ui_callback(obj->get_dev_id());
-        }
-
-        if (!retry_sent) {
-            if (auto* agent = Slic3r::GUI::wxGetApp().getAgent()) {
-                retry_sent = agent->retry_last_print_request(obj->get_dev_id());
-            }
+        auto* manager = Slic3r::GUI::wxGetApp().getDeviceManager();
+        auto* agent = Slic3r::GUI::wxGetApp().getAgent();
+        auto printer = agent ? std::dynamic_pointer_cast<Slic3r::BBLPrinterAgent>(agent->get_printer_agent()) : nullptr;
+        const auto generation = printer ? printer->lan_retry_generation(obj->get_dev_id()) : 0;
+        if (generation) {
+            // A new UI send would reset the budget and lose the identity of this LAN job.
+            if (manager && manager->get_selected_machine() == obj && obj->is_lan_mode_printer() &&
+                obj->is_connected() && !obj->is_connecting())
+                retry_sent = printer->retry_last_print_request(obj->get_dev_id(), 0, generation);
+        } else {
+            if (manager) retry_sent = manager->trigger_auto_retry_print_ui_callback(obj->get_dev_id());
+            if (!retry_sent && agent) retry_sent = agent->retry_last_print_request(obj->get_dev_id());
         }
 
         BOOST_LOG_TRIVIAL(info)

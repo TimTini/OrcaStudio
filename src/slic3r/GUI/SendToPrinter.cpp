@@ -861,7 +861,7 @@ bool SendToPrinterDialog::is_auto_retry_0500_409d_ready()
     if (!obj) { return false; }
 
     try {
-        return obj->is_connected() && !obj->is_connecting();
+        return obj->is_connected() && !obj->is_connecting() && !obj->is_in_printing_status(obj->print_status);
     } catch (...) {
         return false;
     }

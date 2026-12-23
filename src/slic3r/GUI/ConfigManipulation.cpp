@@ -1032,12 +1032,18 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     toggle_line("small_area_infill_flow_compensation_model", have_small_area_infill_flow_compensation);
 
 
-    toggle_field("seam_slope_type", !has_spiral_vase);
-    bool has_seam_slope = !has_spiral_vase && config->opt_enum<SeamScarfType>("seam_slope_type") != SeamScarfType::None;
+    const auto seam_mode = config->opt_enum<SeamPosition>("seam_position");
+    toggle_line("seam_placement_away_from_overhangs", seam_mode == spAligned || seam_mode == spAlignedBack || seam_mode == spRear);
+
+    const bool process_scarf = config->opt_bool("override_filament_scarf_seam_setting");
+    toggle_field("override_filament_scarf_seam_setting", !has_spiral_vase);
+    toggle_field("seam_slope_type", !has_spiral_vase && process_scarf);
+    bool has_seam_slope = !has_spiral_vase && (!process_scarf || config->opt_enum<SeamScarfType>("seam_slope_type") != SeamScarfType::None);
+    toggle_line("seam_slope_gap", has_seam_slope && process_scarf);
     toggle_line("seam_slope_conditional", has_seam_slope);
-    toggle_line("seam_slope_start_height", has_seam_slope);
+    toggle_line("seam_slope_start_height", has_seam_slope && process_scarf);
     toggle_line("seam_slope_entire_loop", has_seam_slope);
-    toggle_line("seam_slope_min_length", has_seam_slope);
+    toggle_line("seam_slope_min_length", has_seam_slope && process_scarf);
     toggle_line("seam_slope_steps", has_seam_slope);
     toggle_line("seam_slope_inner_walls", has_seam_slope);
     toggle_line("scarf_joint_speed", has_seam_slope);

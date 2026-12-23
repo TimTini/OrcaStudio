@@ -10466,6 +10466,58 @@
 			"sub_path": "filament/Bambu PLA Pure @base.json"
 		},
 		{
+			"name": "Bambu PETG Matte @base",
+			"sub_path": "filament/Bambu PETG Matte @base.json"
+		},
+		{
+			"name": "Bambu PETG Matte @BBL A1",
+			"sub_path": "filament/Bambu PETG Matte @BBL A1.json"
+		},
+		{
+			"name": "Bambu PETG Matte @BBL A1 0.2 nozzle",
+			"sub_path": "filament/Bambu PETG Matte @BBL A1 0.2 nozzle.json"
+		},
+		{
+			"name": "Bambu PETG Matte @BBL A1 0.8 nozzle",
+			"sub_path": "filament/Bambu PETG Matte @BBL A1 0.8 nozzle.json"
+		},
+		{
+			"name": "Bambu PETG Matte @BBL A1M 0.2 nozzle",
+			"sub_path": "filament/Bambu PETG Matte @BBL A1M 0.2 nozzle.json"
+		},
+		{
+			"name": "Bambu PETG Matte @BBL A1M 0.4 nozzle",
+			"sub_path": "filament/Bambu PETG Matte @BBL A1M 0.4 nozzle.json"
+		},
+		{
+			"name": "Bambu PETG Matte @BBL A1M 0.8 nozzle",
+			"sub_path": "filament/Bambu PETG Matte @BBL A1M 0.8 nozzle.json"
+		},
+		{
+			"name": "Bambu PLA Pure @BBL A1",
+			"sub_path": "filament/Bambu PLA Pure @BBL A1.json"
+		},
+		{
+			"name": "Bambu PLA Pure @BBL A1 0.2 nozzle",
+			"sub_path": "filament/Bambu PLA Pure @BBL A1 0.2 nozzle.json"
+		},
+		{
+			"name": "Bambu PLA Pure @BBL A1 0.8 nozzle",
+			"sub_path": "filament/Bambu PLA Pure @BBL A1 0.8 nozzle.json"
+		},
+		{
+			"name": "Bambu PLA Pure @BBL A1M",
+			"sub_path": "filament/Bambu PLA Pure @BBL A1M.json"
+		},
+		{
+			"name": "Bambu PLA Pure @BBL A1M 0.2 nozzle",
+			"sub_path": "filament/Bambu PLA Pure @BBL A1M 0.2 nozzle.json"
+		},
+		{
+			"name": "Bambu PLA Pure @BBL A1M 0.8 nozzle",
+			"sub_path": "filament/Bambu PLA Pure @BBL A1M 0.8 nozzle.json"
+		},
+		{
 			"name": "Bambu PLA Pure @BBL A2L",
 			"sub_path": "filament/Bambu PLA Pure @BBL A2L.json"
 		},

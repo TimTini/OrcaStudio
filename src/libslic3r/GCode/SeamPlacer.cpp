@@ -774,6 +774,10 @@ struct SeamComparator {
       return false;
     }
 
+    if (setup == SeamPosition::spRear && a.extra_overhang_point != b.extra_overhang_point &&
+        (a.extra_overhang_point > 0.0f || b.extra_overhang_point > 0.0f)) {
+      return a.extra_overhang_point < b.extra_overhang_point;
+    }
     if (setup == SeamPosition::spRear && a.position.y() != b.position.y()) {
       return a.position.y() > b.position.y();
     }
@@ -788,10 +792,10 @@ struct SeamComparator {
     // the penalites are kept close to range [0-1.x] however, it should not be relied upon
     float penalty_a = a.overhang + a.visibility +
                       angle_importance * compute_angle_penalty(a.local_ccw_angle)
-                      + distance_penalty_a;
+                      + distance_penalty_a + a.extra_overhang_point;
     float penalty_b = b.overhang + b.visibility +
                       angle_importance * compute_angle_penalty(b.local_ccw_angle)
-                      + distance_penalty_b;
+                      + distance_penalty_b + b.extra_overhang_point;
 
     return penalty_a < penalty_b;
   }
@@ -836,14 +840,18 @@ struct SeamComparator {
       return true;
     }
 
+    if (setup == SeamPosition::spRear && a.extra_overhang_point != b.extra_overhang_point &&
+        (a.extra_overhang_point > 0.0f || b.extra_overhang_point > 0.0f)) {
+      return a.extra_overhang_point < b.extra_overhang_point;
+    }
     if (setup == SeamPosition::spRear) {
       return a.position.y() + SeamPlacer::seam_align_score_tolerance * 5.0f > b.position.y();
     }
 
     float penalty_a = a.overhang + a.visibility
-                      + angle_importance * compute_angle_penalty(a.local_ccw_angle);
+                      + angle_importance * compute_angle_penalty(a.local_ccw_angle) + a.extra_overhang_point;
     float penalty_b = b.overhang + b.visibility +
-                      angle_importance * compute_angle_penalty(b.local_ccw_angle);
+                      angle_importance * compute_angle_penalty(b.local_ccw_angle) + b.extra_overhang_point;
 
     return penalty_a <= penalty_b || penalty_a - penalty_b < SeamPlacer::seam_align_score_tolerance;
   }
@@ -1098,6 +1106,32 @@ void SeamPlacer::calculate_overhangs_and_layer_embedding(const PrintObject *po) 
                           }
                         }
 
+                        const auto seam_mode = po->config().seam_position.value;
+                        if (po->config().seam_placement_away_from_overhangs.value && prev_layer_distancer &&
+                            (seam_mode == spAligned || seam_mode == spAlignedBack || seam_mode == spRear)) {
+                          auto &points = layer_seams.points;
+                          for (size_t i = 0; i < points.size(); ++i) {
+                            const auto &p = points[i];
+                            if (p.perimeter.flow_width <= 0.0f) continue;
+                            const auto d = prev_layer_distancer->distance_from_lines<true>(p.position.head<2>().cast<double>());
+                            const float degree = std::max(0.0f, float((d + 0.6f * p.perimeter.flow_width) / p.perimeter.flow_width));
+                            if (degree == 0.0f) continue;
+                            points[i].extra_overhang_point = std::max(points[i].extra_overhang_point, degree);
+                            for (int direction : {-1, 1}) {
+                              size_t idx = i;
+                              float distance = 0.0f;
+                              while (true) {
+                                size_t next = direction < 0 ? (idx == p.perimeter.start_index ? p.perimeter.end_index - 1 : idx - 1)
+                                                            : (idx + 1 == p.perimeter.end_index ? p.perimeter.start_index : idx + 1);
+                                if (next == i) break;
+                                distance += (points[next].position.head<2>() - points[idx].position.head<2>()).norm();
+                                if (distance > 1.0f) break;
+                                points[next].extra_overhang_point = std::max(points[next].extra_overhang_point, degree * gauss(distance, 0.0f, 1.0f, 10.0f));
+                                idx = next;
+                              }
+                            }
+                          }
+                        }
                         prev_layer_distancer.swap(current_layer_distancer);
                       }
                     }
